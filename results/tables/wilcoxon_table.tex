@@ -1,0 +1,16 @@
+\begin{tabular}{llrrrrrcr}
+\hline
+Metric & Comparison & Med. A & Med. B & Stat. & $p$-value & Adj. $p$ & Sig. & $\hat{A}_{12}$ \\
+\hline
+makespan & voronoi\_geodesic vs. voronoi\_euclidean & 219.00 & 229.50 & 130435.0 & 5.612e-08 & 1.684e-07 & \checkmark & 0.478 \\
+total\_length & voronoi\_geodesic vs. voronoi\_euclidean & 629.00 & 610.00 & 126163.5 & 4.088e-11 & 1.635e-10 & \checkmark & 0.539 \\
+coverage\_pct & voronoi\_geodesic vs. voronoi\_euclidean & 100.00 & 99.52 & 0.0 & 5.109e-81 & 3.065e-80 & \checkmark & 0.788 \\
+workload\_balance\_ratio & voronoi\_geodesic vs. voronoi\_euclidean & 1.65 & 1.73 & 109784.0 & 1.076e-20 & 5.382e-20 & \checkmark & 0.442 \\
+optimality\_gap\_pct & voronoi\_geodesic vs. voronoi\_euclidean & 63.19 & 64.15 & 136516.5 & 5.923e-06 & 1.185e-05 & \checkmark & 0.473 \\
+makespan & voronoi\_geodesic vs. kmeans & 219.00 & 150.00 & 5795.5 & 1.444e-129 & 1.299e-128 & \checkmark & 0.723 \\
+total\_length & voronoi\_geodesic vs. kmeans & 629.00 & 450.00 & 9669.5 & 3.002e-123 & 2.402e-122 & \checkmark & 0.826 \\
+coverage\_pct & voronoi\_geodesic vs. kmeans & 100.00 & 75.00 & 0.0 & 4.720e-111 & 3.304e-110 & \checkmark & 0.898 \\
+workload\_balance\_ratio & voronoi\_geodesic vs. kmeans & 1.65 & 1.64 & 175245.0 & 9.402e-01 & 9.402e-01 & -- & 0.502 \\
+optimality\_gap\_pct & voronoi\_geodesic vs. kmeans & 63.19 & 48.17 & 5089.0 & 1.241e-130 & 1.241e-129 & \checkmark & 0.900 \\
+\hline
+\end{tabular}
