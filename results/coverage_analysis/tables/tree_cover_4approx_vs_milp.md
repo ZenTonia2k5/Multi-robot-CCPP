@@ -1,0 +1,26 @@
+| Instance | k | Seed | MILP Optimal Tree Weight | Even et al. Tree Weight | Approx Ratio | <= 4x Bound | Tour Makespan | Tour <= 2x Tree |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :---: |
+| grid_3x3_empty | 2 | 11 | 4.0 | 4.0 | 1.000 | True | 8.0 | True |
+| grid_3x3_empty | 2 | 29 | 4.0 | 5.0 | 1.250 | True | 10.0 | True |
+| grid_3x3_empty | 3 | 11 | 2.0 | 3.0 | 1.500 | True | 6.0 | True |
+| grid_3x3_empty | 3 | 29 | 2.0 | 4.0 | 2.000 | True | 8.0 | True |
+| grid_3x3_empty | 4 | 11 | 2.0 | 4.0 | 2.000 | True | 8.0 | True |
+| grid_3x3_empty | 4 | 29 | 2.0 | 4.0 | 2.000 | True | 8.0 | True |
+| grid_3x4_empty | 2 | 11 | 5.0 | 6.0 | 1.200 | True | 12.0 | True |
+| grid_3x4_empty | 2 | 29 | 5.0 | 6.0 | 1.200 | True | 12.0 | True |
+| grid_3x4_empty | 3 | 11 | 3.0 | 7.0 | 2.333 | True | 14.0 | True |
+| grid_3x4_empty | 3 | 29 | 3.0 | 5.0 | 1.667 | True | 10.0 | True |
+| grid_3x4_empty | 4 | 11 | 2.0 | 5.0 | 2.500 | True | 10.0 | True |
+| grid_3x4_empty | 4 | 29 | 2.0 | 3.0 | 1.500 | True | 6.0 | True |
+| grid_3x4_obstacle | 2 | 11 | 5.0 | 8.0 | 1.600 | True | 16.0 | True |
+| grid_3x4_obstacle | 2 | 29 | 5.0 | 5.0 | 1.000 | True | 10.0 | True |
+| grid_3x4_obstacle | 3 | 11 | 3.0 | 6.0 | 2.000 | True | 12.0 | True |
+| grid_3x4_obstacle | 3 | 29 | 3.0 | 5.0 | 1.667 | True | 10.0 | True |
+| grid_3x4_obstacle | 4 | 11 | 2.0 | 3.0 | 1.500 | True | 6.0 | True |
+| grid_3x4_obstacle | 4 | 29 | 2.0 | 5.0 | 2.500 | True | 10.0 | True |
+| grid_3x5_corridor | 2 | 11 | 6.0 | 7.0 | 1.167 | True | 14.0 | True |
+| grid_3x5_corridor | 2 | 29 | 6.0 | 6.0 | 1.000 | True | 12.0 | True |
+| grid_3x5_corridor | 3 | 11 | 4.0 | 5.0 | 1.250 | True | 10.0 | True |
+| grid_3x5_corridor | 3 | 29 | 3.0 | 6.0 | 2.000 | True | 12.0 | True |
+| grid_3x5_corridor | 4 | 11 | 3.0 | 5.0 | 1.667 | True | 10.0 | True |
+| grid_3x5_corridor | 4 | 29 | 3.0 | 4.0 | 1.333 | True | 8.0 | True |
