@@ -1,9 +1,11 @@
-\begin{tabular}{lrrrrrrrr}
+\begin{tabular}{lrrrrrrrrr}
 \hline
-Method & Conn. (\%) & Cov. (\%) & Makespan (Med [IQR]) & Total Len & Turns & Balance & Gap (\%) & Time (ms) \\
+Method & Valid (\%) & Conn. (\%) & Cov. (\%) & Makespan (Med [IQR]) & Total Len & Turns & Balance & Gap (\%) & Time (ms) \\
 \hline
-voronoi\_geodesic & 100.0 & 100.00 & 219.0 [131.2] & 629.0 & 200.0 & 1.650 & 63.19 & 18.93 \\
-voronoi\_euclidean & 42.4 & 96.55 & 229.5 [147.2] & 610.0 & 208.5 & 1.734 & 64.15 & 10.75 \\
-kmeans & 20.5 & 74.91 & 150.0 [110.8] & 450.0 & 146.0 & 1.639 & 48.17 & 26.27 \\
+darp & 100.0 & 100.0 & 100.00 & 96.0 [54.0] & 428.0 & 179.0 & 1.085 & 17.07 & 76.16 \\
+voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 132.0 [80.0] & 400.0 & 164.5 & 1.548 & 39.02 & 26.89 \\
+kmeans\_connected & 100.0 & 100.0 & 100.00 & 136.0 [72.0] & 400.0 & 160.0 & 1.589 & 39.66 & 48.57 \\
+voronoi\_euclidean & 42.4 & 42.4 & 96.55 & \multicolumn{5}{c}{Invalid ($<$100\% cov)} & 17.57 \\
+kmeans & 20.5 & 20.5 & 74.91 & \multicolumn{5}{c}{Invalid ($<$100\% cov)} & 29.33 \\
 \hline
 \end{tabular}
