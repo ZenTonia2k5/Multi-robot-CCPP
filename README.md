@@ -56,7 +56,7 @@ python3 src/partitioning/darp_ablation.py --out results/darp_ablation --k 4 --re
 - `src/coverage/turn_reduction.py`: Turn-Minimizing Spanning Tree Coverage (`TMSTC*`) via exact local XOR turn cost, greedy Kruskal, 1-edge-swap local search, and path smoothing.
 - `src/theory/tree_cover_bounds.py`: Polynomial-time `PARTITION` to Min-Max Tree Cover NP-hardness reduction, `<= 2 * W(T)` double-tree walk bound, Even et al. (2004) `4`-approximation, and exact MILP verifier.
 - `experiments/run_coverage_analysis.py`: Automated evaluation for STC, TMSTC*, and Min-Max Tree Cover (outputs to `results/coverage_analysis/`).
-- `docs/stc_and_tree_cover_report.md`: Technical report covering STC, TMSTC*, metrics, and algorithm analysis.
+- `../report/stc_and_tree_cover_report.md`: Technical report covering STC, TMSTC*, metrics, and algorithm analysis.
 
 ### Quick Run
 

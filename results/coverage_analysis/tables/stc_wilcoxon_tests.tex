@@ -2,15 +2,32 @@
 \hline
 Metric & Comparison & Med. A & Med. B & Stat. & $p$-value & Adj. $p$ & Sig. & $\hat{A}_{12}$ \\
 \hline
-total\_turns & tmstc\_star vs. bfs\_stc & 152.00 & 178.00 & 4211.5 & 2.292e-127 & 1.375e-126 & \checkmark & 0.345 \\
-total\_turns & tmstc\_star vs. dfs\_stc & 152.00 & 164.50 & 188.5 & 9.820e-137 & 6.874e-136 & \checkmark & 0.407 \\
-total\_turns & tmstc\_star vs. spiral\_stc & 152.00 & 167.00 & 206.5 & 1.127e-137 & 9.017e-137 & \checkmark & 0.384 \\
-total\_turns & tmstc\_star vs. tmstc\_greedy & 152.00 & 156.00 & 0.0 & 2.634e-90 & 1.054e-89 & \checkmark & 0.479 \\
-makespan & tmstc\_star vs. dfs\_stc & 132.00 & 132.00 & 18.0 & 7.070e-02 & 1.414e-01 & -- & 0.500 \\
-total\_length & tmstc\_star vs. dfs\_stc & 400.00 & 400.00 & 372.0 & 1.182e-01 & 1.414e-01 & -- & 0.500 \\
-makespan & tmstc\_star vs. even\_tree\_cover & 132.00 & 210.00 & 311.5 & 1.812e-138 & 1.631e-137 & \checkmark & 0.190 \\
-total\_length & tmstc\_star vs. even\_tree\_cover & 400.00 & 786.00 & 0.0 & 4.040e-139 & 4.040e-138 & \checkmark & 0.000 \\
-total\_turns & tmstc\_star vs. even\_tree\_cover & 152.00 & 300.50 & 7197.0 & 2.766e-127 & 1.383e-126 & \checkmark & 0.033 \\
-workload\_balance\_ratio & tmstc\_star vs. even\_tree\_cover & 1.55 & 1.35 & 57305.5 & 1.607e-64 & 4.822e-64 & \checkmark & 0.718 \\
+total\_turns & darp+tmstc\_star vs. darp+bfs\_stc & 168.50 & 189.00 & 2044.5 & 3.992e-127 & 4.392e-126 & \checkmark & 0.384 \\
+total\_turns & darp+tmstc\_star vs. darp+dfs\_stc & 168.50 & 179.00 & 468.5 & 3.230e-132 & 4.523e-131 & \checkmark & 0.431 \\
+total\_turns & darp+tmstc\_star vs. darp+spiral\_stc & 168.50 & 181.00 & 554.5 & 1.619e-134 & 2.753e-133 & \checkmark & 0.415 \\
+total\_turns & darp+tmstc\_star vs. darp+tmstc\_greedy & 168.50 & 171.00 & 0.0 & 3.456e-97 & 2.419e-96 & \checkmark & 0.480 \\
+makespan & darp+tmstc\_star vs. darp+dfs\_stc & 96.00 & 96.00 & 26.0 & 4.002e-02 & 8.004e-02 & -- & 0.500 \\
+total\_length & darp+tmstc\_star vs. darp+dfs\_stc & 428.00 & 428.00 & 750.0 & 1.311e-01 & 1.311e-01 & -- & 0.500 \\
+total\_turns & voronoi\_geodesic+tmstc\_star vs. voronoi\_geodesic+bfs\_stc & 152.00 & 178.00 & 4211.5 & 2.292e-127 & 2.751e-126 & \checkmark & 0.345 \\
+total\_turns & voronoi\_geodesic+tmstc\_star vs. voronoi\_geodesic+dfs\_stc & 152.00 & 164.50 & 188.5 & 9.820e-137 & 1.768e-135 & \checkmark & 0.407 \\
+total\_turns & voronoi\_geodesic+tmstc\_star vs. voronoi\_geodesic+spiral\_stc & 152.00 & 167.00 & 206.5 & 1.127e-137 & 2.367e-136 & \checkmark & 0.384 \\
+total\_turns & voronoi\_geodesic+tmstc\_star vs. voronoi\_geodesic+tmstc\_greedy & 152.00 & 156.00 & 0.0 & 2.634e-90 & 1.581e-89 & \checkmark & 0.479 \\
+makespan & darp+tmstc\_star vs. voronoi\_geodesic+tmstc\_star & 96.00 & 132.00 & 710.5 & 6.885e-137 & 1.377e-135 & \checkmark & 0.294 \\
+total\_length & darp+tmstc\_star vs. voronoi\_geodesic+tmstc\_star & 428.00 & 400.00 & 12048.0 & 9.184e-116 & 8.265e-115 & \checkmark & 0.658 \\
+workload\_balance\_ratio & darp+tmstc\_star vs. voronoi\_geodesic+tmstc\_star & 1.09 & 1.55 & 50.0 & 4.954e-139 & 1.189e-137 & \checkmark & 0.060 \\
+total\_turns & darp+tmstc\_star vs. voronoi\_geodesic+tmstc\_star & 168.50 & 152.00 & 43486.0 & 2.206e-75 & 8.825e-75 & \checkmark & 0.610 \\
+runtime\_sec & darp+tmstc\_star vs. voronoi\_geodesic+tmstc\_star & 0.03 & 0.02 & 3734.0 & 2.257e-133 & 3.386e-132 & \checkmark & 0.924 \\
+makespan & darp+dfs\_stc vs. voronoi\_geodesic+dfs\_stc & 96.00 & 132.00 & 714.0 & 6.973e-137 & 1.377e-135 & \checkmark & 0.294 \\
+workload\_balance\_ratio & darp+dfs\_stc vs. voronoi\_geodesic+dfs\_stc & 1.09 & 1.55 & 50.0 & 4.954e-139 & 1.189e-137 & \checkmark & 0.060 \\
+makespan & darp+tmstc\_star vs. voronoi\_euclidean+tmstc\_star & 96.00 & 136.00 & 2851.5 & 9.889e-134 & 1.582e-132 & \checkmark & 0.287 \\
+coverage\_pct & darp+tmstc\_star vs. voronoi\_euclidean+tmstc\_star & 100.00 & 99.52 & 0.0 & 5.109e-81 & 2.554e-80 & \checkmark & 0.788 \\
+workload\_balance\_ratio & darp+tmstc\_star vs. voronoi\_euclidean+tmstc\_star & 1.09 & 1.62 & 79.0 & 8.002e-139 & 1.760e-137 & \checkmark & 0.057 \\
+makespan & darp+tmstc\_star vs. kmeans+tmstc\_star & 96.00 & 92.00 & 102046.5 & 1.247e-14 & 3.742e-14 & \checkmark & 0.543 \\
+coverage\_pct & darp+tmstc\_star vs. kmeans+tmstc\_star & 100.00 & 75.00 & 0.0 & 4.720e-111 & 3.776e-110 & \checkmark & 0.898 \\
+workload\_balance\_ratio & darp+tmstc\_star vs. kmeans+tmstc\_star & 1.09 & 1.54 & 2142.5 & 5.853e-132 & 7.609e-131 & \checkmark & 0.144 \\
+makespan & darp+tmstc\_star vs. even\_tree\_cover & 96.00 & 210.00 & 0.0 & 4.091e-139 & 1.100e-137 & \checkmark & 0.087 \\
+total\_length & darp+tmstc\_star vs. even\_tree\_cover & 428.00 & 786.00 & 0.0 & 4.075e-139 & 1.100e-137 & \checkmark & 0.000 \\
+total\_turns & darp+tmstc\_star vs. even\_tree\_cover & 168.50 & 300.50 & 14612.5 & 8.488e-117 & 8.488e-116 & \checkmark & 0.071 \\
+overlap\_pct & darp+tmstc\_star vs. even\_tree\_cover & 12.84 & 104.07 & 0.0 & 4.123e-139 & 1.100e-137 & \checkmark & 0.000 \\
 \hline
 \end{tabular}

@@ -22,9 +22,11 @@ from src.coverage.stc import (
     stc_cover,
     stc_single_region,
 )
+from src.coverage.turn_reduction import tmstc_star_cover
 from src.evaluation.metrics import evaluate_ccpp_solution
 from src.evaluation.pipeline import plan_coverage_paths, run_ccpp_pipeline
 from src.partitioning.baseline_voronoi import kmeans_partition, voronoi_partition
+from src.partitioning.darp import DARP
 from src.utils.map_loader import (
     load_benchmark_maps,
     sample_robot_starts,
@@ -368,3 +370,171 @@ def test_stc_pipeline_compatibility_on_edge_case_maps() -> None:
     assert used_closed is True
     for i, p in enumerate(paths_km):
         _assert_valid_walk(odd_room, p, starts_odd[i], closed=True)
+
+
+def test_stc_and_tmstc_star_on_member1_darp_all_benchmark_maps() -> None:
+    benchmarks_dir = Path(__file__).resolve().parents[1] / "benchmarks"
+    maps = load_benchmark_maps(benchmarks_dir)
+    assert len(maps) >= 3
+
+    total_bfs_turns = 0
+    total_tm_turns = 0
+    for _, raw_grid in maps.items():
+        grid = seal_unreachable_pockets(raw_grid)
+        starts = sample_robot_starts(grid, k=4, seed=42, min_manhattan_separation=2)
+        assignment = DARP(obstacle_value=1, seed=42, balance_time_limit=5.0).partition(
+            grid, starts
+        )
+        conn = check_partition_4_connectivity(grid, assignment, starts)
+        assert conn.is_connected is True
+        assert conn.all_starts_owned is True
+
+        bfs_paths = stc_cover(
+            grid, assignment, starts, tree_method="bfs", closed_tour=True, strict_connectivity=True
+        )
+        bfs_metrics = evaluate_ccpp_solution(
+            grid, bfs_paths, starts, assignment=assignment, is_closed_tour=True, include_mip_lb=False
+        )
+        assert bfs_metrics.coverage_pct == pytest.approx(100.0)
+        assert bfs_metrics.remaining_conflicts == 0
+        total_bfs_turns += bfs_metrics.total_turns
+
+        for method in ("dfs", "spiral"):
+            paths = stc_cover(
+                grid,
+                assignment,
+                starts,
+                tree_method=method,
+                closed_tour=True,
+                strict_connectivity=True,
+            )
+            metrics = evaluate_ccpp_solution(
+                grid, paths, starts, assignment=assignment, is_closed_tour=True, include_mip_lb=False
+            )
+            assert metrics.coverage_pct == pytest.approx(100.0)
+            assert metrics.remaining_conflicts == 0
+            for i, p in enumerate(paths):
+                _assert_valid_walk(grid, p, starts[i], closed=True)
+
+        tm_paths = tmstc_star_cover(
+            grid,
+            assignment,
+            starts,
+            use_local_search=True,
+            smooth_paths=True,
+            closed_tour=True,
+            strict_connectivity=True,
+        )
+        tm_metrics = evaluate_ccpp_solution(
+            grid, tm_paths, starts, assignment=assignment, is_closed_tour=True, include_mip_lb=False
+        )
+        assert tm_metrics.coverage_pct == pytest.approx(100.0)
+        assert tm_metrics.remaining_conflicts == 0
+        total_tm_turns += tm_metrics.total_turns
+        for i, p in enumerate(tm_paths):
+            _assert_valid_walk(grid, p, starts[i], closed=True)
+    assert total_tm_turns <= total_bfs_turns
+
+
+def test_stc_and_tmstc_star_on_member3_disconnected_baselines() -> None:
+    benchmarks_dir = Path(__file__).resolve().parents[1] / "benchmarks"
+    maps = load_benchmark_maps(benchmarks_dir, map_names=["maze_24x24"])
+    grid = seal_unreachable_pockets(maps["maze_24x24"])
+    starts = sample_robot_starts(grid, k=4, seed=42, min_manhattan_separation=2)
+
+    parts = [
+        voronoi_partition(grid, starts, metric="euclidean"),
+        kmeans_partition(grid, starts),
+    ]
+    for part in parts:
+        conn = check_partition_4_connectivity(grid, part.assignment, starts)
+        stc_paths = stc_cover(
+            grid,
+            part.assignment,
+            starts,
+            tree_method="dfs",
+            closed_tour=True,
+            strict_connectivity=False,
+        )
+        tm_paths = tmstc_star_cover(
+            grid,
+            part.assignment,
+            starts,
+            use_local_search=True,
+            smooth_paths=True,
+            closed_tour=True,
+            strict_connectivity=False,
+        )
+        for paths in (stc_paths, tm_paths):
+            metrics = evaluate_ccpp_solution(
+                grid, paths, starts, assignment=part.assignment, is_closed_tour=True, include_mip_lb=False
+            )
+            assert metrics.remaining_conflicts == 0
+            for i, p in enumerate(paths):
+                _assert_valid_walk(grid, p, starts[i], closed=True)
+        if not conn.is_connected:
+            with pytest.raises(ValueError, match="4-neighbor connectivity"):
+                stc_cover(
+                    grid,
+                    part.assignment,
+                    starts,
+                    tree_method="dfs",
+                    closed_tour=True,
+                    strict_connectivity=True,
+                )
+
+
+@pytest.mark.parametrize("k", [2, 8])
+@pytest.mark.parametrize("closed_tour", [True, False])
+def test_darp_integration_boundary_k_and_tour_modes(
+    k: int,
+    closed_tour: bool,
+) -> None:
+    benchmarks_dir = Path(__file__).resolve().parents[1] / "benchmarks"
+    maps = load_benchmark_maps(benchmarks_dir)
+    assert len(maps) >= 3
+
+    for _, raw_grid in maps.items():
+        grid = seal_unreachable_pockets(raw_grid)
+        starts = sample_robot_starts(grid, k=k, seed=42 + k, min_manhattan_separation=2)
+        assignment = DARP(
+            obstacle_value=1,
+            seed=42 + k,
+            balance_time_limit=5.0,
+        ).partition(grid, starts)
+
+        conn = check_partition_4_connectivity(grid, assignment, starts)
+        assert conn.is_connected is True
+        assert conn.all_starts_owned is True
+
+        stc_paths = stc_cover(
+            grid,
+            assignment,
+            starts,
+            tree_method="dfs",
+            closed_tour=closed_tour,
+            strict_connectivity=True,
+        )
+        tm_paths = tmstc_star_cover(
+            grid,
+            assignment,
+            starts,
+            use_local_search=True,
+            smooth_paths=True,
+            closed_tour=closed_tour,
+            strict_connectivity=True,
+        )
+
+        for paths in (stc_paths, tm_paths):
+            metrics = evaluate_ccpp_solution(
+                grid,
+                paths,
+                starts,
+                assignment=assignment,
+                is_closed_tour=closed_tour,
+                include_mip_lb=False,
+            )
+            assert metrics.coverage_pct == pytest.approx(100.0)
+            assert metrics.remaining_conflicts == 0
+            for i, p in enumerate(paths):
+                _assert_valid_walk(grid, p, starts[i], closed=closed_tour)
