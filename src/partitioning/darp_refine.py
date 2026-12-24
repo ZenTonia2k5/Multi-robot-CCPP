@@ -1,4 +1,7 @@
-"""DARP refinement extensions: LS, ALNS, GA and heterogeneous robot speeds."""
+"""
+DARP refinement extensions: LS, ALNS, GA and heterogeneous robot speeds.
+(Owned by Member 1)
+"""
 from __future__ import annotations
 
 import math

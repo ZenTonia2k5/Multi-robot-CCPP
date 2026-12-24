@@ -1,4 +1,7 @@
-"""DARP Studio - local browser UI for interactive DARP testing."""
+"""
+DARP Studio - local browser UI for interactive DARP testing.
+(Owned by Member 1)
+"""
 from __future__ import annotations
 
 import argparse

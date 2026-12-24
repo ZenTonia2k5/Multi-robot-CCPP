@@ -24,6 +24,11 @@ python experiments/run_coverage_analysis.py --quick
 - `src/visualization/darp_visualizer.py`: Exports static dashboard (`darp_dashboard.png`), pipeline stages (`darp_stages.png`), and evolution GIF (`darp_evolution.gif`).
 - `src/visualization/darp_app.py`: Local interactive browser UI (**DARP Studio**) to edit maps, drag robot starts, switch metrics/weighting, and step through DARP phases.
 - `experiments/run_extensions.py`: Extension benchmark across `warehouse`, `rooms`, and `maze` maps (`k = 2..8`, paired Wilcoxon test).
+- `src/partitioning/ablation.py` : Runs three controlled experiments to validate DARP design choices and theoretical complexity:
+
+**Ablation 1 (Learning rate schedule):** Compares fixed learning rates (`0.02, 0.05, 0.10, 0.20`) against decaying schedules (`gamma_0 = 0.10, 0.20` with `alpha = 0.95`) in `multiplicative` mode.
+**Ablation 2 (Distance metric):** Compares `euclidean` vs `geodesic` (4-connected BFS) distance on a non-convex `48x48` U-shaped obstacle map for both `multiplicative` and `additive` modes.
+**Log-log runtime scaling:** Measures median runtime and IQR across grid sizes `16x16`, `32x32`, `64x64`, and `128x128` (`k = 4`) to empirically compare against `O(k * |V|)`.
 
 ### Testing DARP Individually
 
@@ -42,4 +47,7 @@ python3 src/visualization/darp_app.py --maps-dir benchmarks
 python3 experiments/run_extensions.py --quick
 python3 experiments/run_extensions.py --seeds 30 --jobs 4 --out results_ext
 python3 experiments/run_extensions.py --hetero --out results_het
+
+# 5. Run ablation
+python3 src/partitioning/darp_ablation.py --out results/darp_ablation --k 4 --repeats 7
 ```

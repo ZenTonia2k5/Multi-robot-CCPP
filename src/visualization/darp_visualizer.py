@@ -1,4 +1,7 @@
-"""DARP visualizer: saves dashboard PNG, pipeline stages PNG, and evolution GIF."""
+"""
+DARP visualizer: saves dashboard PNG, pipeline stages PNG, and evolution GIF.
+(Owned by Member 1)
+"""
 from __future__ import annotations
 
 import argparse

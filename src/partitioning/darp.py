@@ -2,6 +2,7 @@
 
 Exports `darp_partition` (aliases: `solve_darp`, `run_darp`) returning an int32 array
 with robot IDs 0..k-1 and -1 for obstacles.
+(Owned by Member 1)
 """
 from __future__ import annotations
 

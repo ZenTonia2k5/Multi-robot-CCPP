@@ -1,0 +1,5 @@
+weighting,metric,iterations_median,darp_max_diff_median,final_max_diff_median,peak_disconnected_median,runtime_ms_median,runtime_ms_iqr
+multiplicative,euclidean,200.0,60.0,0.0,105.0,26.0,0.25
+multiplicative,geodesic,200.0,22.0,0.0,0.0,29.26,0.44
+additive,euclidean,14.0,0.0,0.0,124.0,9.3,3.87
+additive,geodesic,15.0,17.0,0.0,0.0,12.8,0.26
