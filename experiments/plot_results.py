@@ -63,7 +63,11 @@ def _is_valid_row(row: dict[str, str]) -> bool:
     return float(row["coverage_pct"]) >= FULL_COVERAGE_EPS
 
 
-def generate_summary_tables(summary: dict[str, Any], tables_dir: Path) -> None:
+def generate_summary_tables(
+    summary: dict[str, Any],
+    tables_dir: Path,
+    runs_csv: Path | None = None,
+) -> None:
     """Write overall and per-map Markdown and LaTeX summary tables."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     overall = summary["overall_by_method"]
@@ -128,6 +132,74 @@ def generate_summary_tables(summary: dict[str, Any], tables_dir: Path) -> None:
         (tables_dir / "wilcoxon_table.tex").write_text(
             format_wilcoxon_latex(wilcoxon_objs) + "\n", encoding="utf-8"
         )
+
+    if runs_csv is not None and runs_csv.exists():
+        rows = _load_csv_rows(runs_csv)
+        if rows:
+            maps = sorted({r["map"] for r in rows})
+            methods = list(overall.keys())
+            pm_md = [
+                "| Map | Method | Valid 100% Cov | Conn. (%) | Cov. (%) | Makespan (Med [IQR]) | Balance Ratio | Opt. Gap (%) | Runtime (ms) |",
+                "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+            pm_tex = [
+                r"\begin{tabular}{llrrrrrrr}",
+                r"\hline",
+                r"Map & Method & Valid (\%) & Conn. (\%) & Cov. (\%) & Makespan (Med [IQR]) & Balance & Gap (\%) & Time (ms) \\",
+                r"\hline",
+            ]
+            for mname in maps:
+                for method in methods:
+                    sub = [r for r in rows if r["map"] == mname and r["method"] == method]
+                    if not sub:
+                        continue
+                    valid_sub = [r for r in sub if _is_valid_row(r)]
+                    n_tot = len(sub)
+                    n_val = len(valid_sub)
+                    val_rate = n_val / n_tot
+                    ov_rate = overall[method].get("valid_rate", 1.0)
+                    val_str = f"{n_val}/{n_tot} ({100.0 * val_rate:.1f}%)"
+                    val_tex = f"{100.0 * val_rate:.1f}"
+                    conn = 100.0 * float(np.mean([1.0 if r["is_connected"] == "True" else 0.0 for r in sub]))
+                    cov = float(np.mean([float(r["coverage_pct"]) for r in sub]))
+                    rt_ms = 1000.0 * float(np.median([float(r["runtime_sec"]) for r in sub]))
+                    m_tex = mname.replace("_", r"\_")
+                    meth_tex = method.replace("_", r"\_")
+                    if val_rate >= 0.999 and ov_rate >= 0.999:
+                        ms_vals = [float(r["makespan"]) for r in valid_sub]
+                        q25, ms_med, q75 = np.percentile(ms_vals, [25, 50, 75])
+                        ms_iqr = q75 - q25
+                        bal_med = float(np.median([float(r["workload_balance_ratio"]) for r in valid_sub]))
+                        gap_vals = [
+                            float(r["optimality_gap_pct"])
+                            for r in valid_sub
+                            if r["optimality_gap_pct"] not in ("", "None")
+                        ]
+                        gap_med = float(np.median(gap_vals)) if gap_vals else float("nan")
+                        pm_md.append(
+                            f"| {mname} | {method} | {val_str} | {conn:.1f} | {cov:.2f} | "
+                            f"{ms_med:.1f} [{ms_iqr:.1f}] | {bal_med:.3f} | {gap_med:.2f} | {rt_ms:.2f} |"
+                        )
+                        pm_tex.append(
+                            f"{m_tex} & {meth_tex} & {val_tex} & {conn:.1f} & {cov:.2f} & "
+                            f"{ms_med:.1f} [{ms_iqr:.1f}] & {bal_med:.3f} & {gap_med:.2f} & {rt_ms:.2f} \\\\"
+                        )
+                    else:
+                        pm_md.append(
+                            f"| {mname} | {method} | {val_str} | {conn:.1f} | {cov:.2f} | "
+                            f"Invalid (<100% cov) | -- | -- | {rt_ms:.2f} |"
+                        )
+                        pm_tex.append(
+                            f"{m_tex} & {meth_tex} & {val_tex} & {conn:.1f} & {cov:.2f} & "
+                            f"\\multicolumn{{3}}{{c}}{{Invalid ($<$100\\% cov)}} & {rt_ms:.2f} \\\\"
+                        )
+            pm_tex.extend([r"\hline", r"\end{tabular}"])
+            (tables_dir / "per_map_summary_table.md").write_text(
+                "\n".join(pm_md) + "\n", encoding="utf-8"
+            )
+            (tables_dir / "per_map_summary_table.tex").write_text(
+                "\n".join(pm_tex) + "\n", encoding="utf-8"
+            )
 
 
 def generate_small_mip_table(small_csv: Path, tables_dir: Path) -> None:
@@ -211,11 +283,14 @@ def plot_makespan_and_gap(runs_csv: Path, summary: dict[str, Any], figures_dir: 
     lb_col = "lb_makespan_closed" if is_closed else "lb_makespan_open"
 
     n_maps = len(maps)
-    fig, axes = plt.subplots(1, n_maps, figsize=(4.5 * n_maps, 4.0), dpi=150, sharey=False)
-    if n_maps == 1:
-        axes = [axes]
+    ncols = min(4, n_maps)
+    nrows = (n_maps + ncols - 1) // ncols
+    fig, axes_grid = plt.subplots(
+        nrows, ncols, figsize=(4.4 * ncols, 3.9 * nrows), dpi=150, sharey=False, squeeze=False
+    )
+    axes_flat = list(axes_grid.ravel())
 
-    for ax, mname in zip(axes, maps):
+    for ax, mname in zip(axes_flat, maps):
         for method in valid_methods:
             meds, q25s, q75s = [], [], []
             for k in k_vals:
@@ -250,17 +325,20 @@ def plot_makespan_and_gap(runs_csv: Path, summary: dict[str, Any], figures_dir: 
         ax.grid(True, linestyle=":", alpha=0.6)
         ax.legend(fontsize=7.5)
 
+    for ax in axes_flat[n_maps:]:
+        ax.set_visible(False)
+
     fig.suptitle("Multi-Robot CCPP Makespan vs. Lower Bound (100%-Valid Methods)", fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(figures_dir / "makespan_vs_k.png", bbox_inches="tight", dpi=150)
     plt.close(fig)
 
-    # Optimality gap figure
-    fig2, axes2 = plt.subplots(1, n_maps, figsize=(4.5 * n_maps, 4.0), dpi=150, sharey=True)
-    if n_maps == 1:
-        axes2 = [axes2]
+    fig2, axes2_grid = plt.subplots(
+        nrows, ncols, figsize=(4.4 * ncols, 3.9 * nrows), dpi=150, sharey=True, squeeze=False
+    )
+    axes2_flat = list(axes2_grid.ravel())
 
-    for ax, mname in zip(axes2, maps):
+    for ax, mname in zip(axes2_flat, maps):
         for method in valid_methods:
             meds, q25s, q75s = [], [], []
             for k in k_vals:
@@ -287,6 +365,9 @@ def plot_makespan_and_gap(runs_csv: Path, summary: dict[str, Any], figures_dir: 
         ax.set_ylabel("Optimality Gap (%)")
         ax.grid(True, linestyle=":", alpha=0.6)
         ax.legend(fontsize=7.5)
+
+    for ax in axes2_flat[n_maps:]:
+        ax.set_visible(False)
 
     fig2.suptitle("Optimality Gap vs. Analytical Lower Bound (100%-Valid Methods)", fontsize=12, fontweight="bold")
     fig2.tight_layout()
@@ -433,7 +514,7 @@ def main() -> None:
     figures_dir = args.results_dir / "figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    generate_summary_tables(summary, tables_dir)
+    generate_summary_tables(summary, tables_dir, runs_csv=runs_csv)
     generate_small_mip_table(small_csv, tables_dir)
     plot_makespan_and_gap(runs_csv, summary, figures_dir)
     plot_coverage_and_balance(summary, figures_dir)

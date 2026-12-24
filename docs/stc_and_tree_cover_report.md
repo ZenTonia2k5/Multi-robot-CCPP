@@ -57,7 +57,7 @@ Every subcell has out-degree 1, and by symmetry of undirected tree edges in $E_T
 
 ### 2.3 Complexity and Empirical Scaling
 
-Let $N$ be the number of free cells. Connectivity checking, alignment selection, coarse component BFS, spanning tree construction, cycle generation, domino splicing, and iterative bridge traversal each visit every cell a constant number of times (with Union-Find taking $O(N \alpha(N))$ time). Total time is $O(N)$ and space is $O(N)$. In `results/coverage_analysis/figures/stc_runtime_scaling_loglog.png`, the fitted log-log slopes across grids up to $128 \times 128$ are **0.95** for STC (DFS) and **1.03** for TMSTC\* (reference slope 1.00), confirming linear scaling.
+Let $N$ be the number of free cells. Connectivity checking, alignment selection, coarse component BFS, spanning tree construction, cycle generation, domino splicing, and iterative bridge traversal each visit every cell a constant number of times (with Union-Find taking $O(N \alpha(N))$ time). Total time is $O(N)$ and space is $O(N)$. In `results/coverage_analysis/figures/stc_runtime_scaling_loglog.png`, the fitted log-log slopes across grids up to $128 \times 128$ are **0.96** (`0.9635`) for STC (DFS) and **1.09** (`1.0890`) for TMSTC\* (reference slope 1.00), confirming linear scaling.
 
 ![STC runtime scaling](../results/coverage_analysis/figures/stc_runtime_scaling_loglog.png)
 
@@ -76,105 +76,144 @@ Planners evaluated in `experiments/run_coverage_analysis.py`:
 
 ### 3.1 Benchmark Results Across Member 1 (DARP) and Member 3 (Voronoi / k-means) Partitions
 
-Setup: 4 MovingAI-style maps (`maze_24x24`, `open_obstacles_24x24`, `room_24x24`, `warehouse_24x24`), $k \in \{2, 3, 4, 5, 6, 7, 8\}$, 30 seeded runs per setting (840 paired runs per partitioner-planner pair, 17,640 total runs), base seed 42. All four partitioners are evaluated: Member 1 `darp`, Member 3 `voronoi_geodesic`, `voronoi_euclidean`, and `kmeans`, paired with all five Member 2 STC/TMSTC\* variants (`bfs_stc`, `dfs_stc`, `spiral_stc`, `tmstc_greedy`, `tmstc_star`), plus `even_tree_cover` as the Min-Max Rooted Tree Cover reference.
+Setup: **7 benchmark maps** — 4 synthetic $24\times 24$ maps (`maze_24x24`, `open_obstacles_24x24`, `room_24x24`, `warehouse_24x24`) plus 3 downsampled $48\times 48$ real MovingAI Lab maps (`movingai_berlin_48x48`, `movingai_den312d_48x48`, `movingai_warehouse_48x48`; ODC-By 1.0, see `benchmarks/movingai_manifest.json`) — with $k \in \{2, 3, 4, 5, 6, 7, 8\}$ and 30 seeded runs per setting (**1,470 paired runs** per partitioner-planner pair, **38,220 total rows**), base seed 42. All five partitioners are evaluated: Member 1 `darp`, Member 3 `voronoi_geodesic`, `kmeans_connected`, `voronoi_euclidean`, and `kmeans`, paired with all five Member 2 STC/TMSTC\* variants (`bfs_stc`, `dfs_stc`, `spiral_stc`, `tmstc_greedy`, `tmstc_star`), plus `even_tree_cover` as the Min-Max Rooted Tree Cover reference. Executed on one machine (`Windows-11-10.0.26300-SP0`, `Intel64 Family 6 Model 141 Stepping 1, GenuineIntel`, 6 CPUs, Python `3.12.10`, `numpy 2.5.5`, `scipy 1.18.1`, `matplotlib 3.11.2`).
+
+Following the validity convention in `results/tables/summary_table.md`, any method with runs below 100% coverage (`voronoi_euclidean` and `kmeans`) is marked **`Invalid (<100% cov)`** and excluded from makespan, total length, turns, overlap, and workload-balance comparisons as well as Wilcoxon tests on those metrics (only their `coverage_pct` is compared via Wilcoxon against `darp`).
 
 #### Cross-Partitioner Head-to-Head Comparison (`results/coverage_analysis/tables/stc_partitioner_comparison.md`)
 
-| Partitioner | Planner | 4-Conn (%) | Coverage (%) | Overlap (%) | Makespan (Med [IQR]) | Total Len (Med) | Balance (Med) | Jain (Med) | Turns (Med [IQR]) | Conflicts | Part. (ms) | STC (ms) | Total (ms) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| darp | dfs_stc | 100.0 | 100.00 | 12.89 | 96.0 [54.0] | 428.0 | 1.085 | 0.997 | 179.0 [65.0] | 0.00 | 10.08 | 3.15 | 13.55 |
-| darp | tmstc_star | 100.0 | 100.00 | 12.84 | 96.0 [54.0] | 428.0 | 1.085 | 0.997 | 168.5 [60.2] | 0.00 | 10.08 | 19.76 | 30.50 |
-| voronoi_geodesic | dfs_stc | 100.0 | 100.00 | 7.43 | 132.0 [80.0] | 400.0 | 1.548 | 0.866 | 164.5 [55.2] | 0.00 | 0.61 | 3.11 | 3.76 |
-| voronoi_geodesic | tmstc_star | 100.0 | 100.00 | 7.43 | 132.0 [80.0] | 400.0 | 1.548 | 0.866 | 152.0 [54.0] | 0.00 | 0.61 | 19.39 | 20.02 |
-| voronoi_euclidean | dfs_stc | 42.4 | 96.55 | 8.27 | 136.0 [80.0] | 378.0 | 1.625 | 0.836 | 170.5 [56.5] | 0.00 | 0.13 | 3.09 | 3.22 |
-| voronoi_euclidean | tmstc_star | 42.4 | 96.55 | 8.23 | 136.0 [80.0] | 378.0 | 1.624 | 0.836 | 157.0 [55.0] | 0.00 | 0.13 | 19.15 | 19.30 |
-| kmeans | dfs_stc | 20.5 | 74.91 | 7.40 | 92.0 [62.0] | 298.0 | 1.538 | 0.748 | 125.0 [62.2] | 0.00 | 2.23 | 2.57 | 4.95 |
-| kmeans | tmstc_star | 20.5 | 74.91 | 7.39 | 92.0 [62.0] | 298.0 | 1.538 | 0.748 | 113.0 [58.0] | 0.00 | 2.23 | 14.93 | 17.33 |
-| rooted_tree_cover | even_tree_cover | 100.0 | 100.00 | 104.07 | 210.0 [152.0] | 786.0 | 1.346 | 0.952 | 300.5 [117.2] | 0.49 | 0.00 | 33.18 | 33.18 |
+| Partitioner | Planner | Valid 100% Cov | 4-Conn (%) | Coverage (%) | Makespan (Med [IQR]) | Total Len (Med) | Balance (Med) | Jain (Med) | Turns (Med [IQR]) | Overlap (%) | Conflicts | Part. (ms) | STC (ms) | Total (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| darp | dfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 174.0 [215.5] | 490.0 | 1.109 | 0.994 | 239.0 [381.0] | 19.77 | 0.00 | 9.71 | 3.56 | 14.93 |
+| darp | tmstc_star | 1470/1470 (100.0%) | 100.0 | 100.00 | 174.0 [215.5] | 490.0 | 1.109 | 0.994 | 222.5 [368.8] | 19.77 | 0.00 | 9.71 | 18.75 | 31.09 |
+| voronoi_geodesic | dfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 223.0 [356.0] | 464.0 | 1.659 | 0.824 | 220.0 [374.0] | 9.97 | 0.00 | 0.72 | 3.60 | 4.32 |
+| voronoi_geodesic | tmstc_star | 1470/1470 (100.0%) | 100.0 | 100.00 | 223.0 [357.5] | 464.0 | 1.659 | 0.824 | 201.5 [363.0] | 9.98 | 0.00 | 0.72 | 18.93 | 19.65 |
+| kmeans_connected | dfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 222.0 [386.0] | 459.0 | 1.783 | 0.675 | 211.0 [369.8] | 9.01 | 0.00 | 4.02 | 3.52 | 7.45 |
+| kmeans_connected | tmstc_star | 1470/1470 (100.0%) | 100.0 | 100.00 | 222.0 [386.0] | 460.0 | 1.784 | 0.675 | 190.0 [363.0] | 9.02 | 0.00 | 4.02 | 18.97 | 22.92 |
+| voronoi_euclidean | dfs_stc | 403/1470 (27.4%) | 27.4 | 92.15 | Invalid (<100% cov) | -- | -- | -- | -- | -- | -- | 0.11 | 3.50 | 3.61 |
+| voronoi_euclidean | tmstc_star | 403/1470 (27.4%) | 27.4 | 92.15 | Invalid (<100% cov) | -- | -- | -- | -- | -- | -- | 0.11 | 18.76 | 18.83 |
+| kmeans | dfs_stc | 210/1470 (14.3%) | 14.3 | 69.41 | Invalid (<100% cov) | -- | -- | -- | -- | -- | -- | 2.59 | 3.17 | 5.69 |
+| kmeans | tmstc_star | 210/1470 (14.3%) | 14.3 | 69.41 | Invalid (<100% cov) | -- | -- | -- | -- | -- | -- | 2.59 | 15.78 | 18.44 |
+| rooted_tree_cover | even_tree_cover | 1470/1470 (100.0%) | 100.0 | 100.00 | 356.0 [367.5] | 898.0 | 1.342 | 0.948 | 329.0 [548.8] | 103.85 | 0.48 | 0.00 | 45.10 | 45.10 |
 
 #### STC / TMSTC\* Planner Ablation on 4-Connected Partitions (`results/coverage_analysis/tables/stc_metrics_summary.md`)
 
-| Partitioner | Planner | 4-Conn (%) | Coverage (%) | Overlap (%) | Makespan (Med [IQR]) | Total Length (Med) | Workload Balance | Total Turns (Med [IQR]) | Turn Red. vs BFS (%) | Conflicts | Runtime (ms) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| darp | bfs_stc | 100.0 | 100.00 | 12.94 | 96.0 [54.0] | 428.0 | 1.084 | 189.0 [72.0] | 0.0 | 0.00 | 13.40 |
-| darp | dfs_stc | 100.0 | 100.00 | 12.89 | 96.0 [54.0] | 428.0 | 1.085 | 179.0 [65.0] | 5.3 | 0.00 | 13.55 |
-| darp | spiral_stc | 100.0 | 100.00 | 12.94 | 96.0 [54.0] | 428.0 | 1.084 | 181.0 [67.0] | 4.2 | 0.00 | 13.49 |
-| darp | tmstc_greedy | 100.0 | 100.00 | 12.84 | 96.0 [54.0] | 428.0 | 1.085 | 171.0 [62.0] | 9.5 | 0.00 | 13.91 |
-| darp | tmstc_star | 100.0 | 100.00 | 12.84 | 96.0 [54.0] | 428.0 | 1.085 | 168.5 [60.2] | 10.8 | 0.00 | 30.50 |
-| voronoi_geodesic | bfs_stc | 100.0 | 100.00 | 7.50 | 132.0 [80.0] | 400.0 | 1.546 | 178.0 [70.0] | 0.0 | 0.00 | 3.74 |
-| voronoi_geodesic | dfs_stc | 100.0 | 100.00 | 7.43 | 132.0 [80.0] | 400.0 | 1.548 | 164.5 [55.2] | 7.6 | 0.00 | 3.76 |
-| voronoi_geodesic | spiral_stc | 100.0 | 100.00 | 7.43 | 132.0 [80.0] | 400.0 | 1.548 | 167.0 [56.0] | 6.2 | 0.00 | 3.77 |
-| voronoi_geodesic | tmstc_greedy | 100.0 | 100.00 | 7.43 | 132.0 [80.0] | 400.0 | 1.548 | 156.0 [52.0] | 12.4 | 0.00 | 4.16 |
-| voronoi_geodesic | tmstc_star | 100.0 | 100.00 | 7.43 | 132.0 [80.0] | 400.0 | 1.548 | 152.0 [54.0] | 14.6 | 0.00 | 20.02 |
-| rooted_tree_cover | even_tree_cover | 100.0 | 100.00 | 104.07 | 210.0 [152.0] | 786.0 | 1.346 | 300.5 [117.2] | -59.0 | 0.49 | 33.18 |
+| Partitioner | Planner | Valid 100% Cov | 4-Conn (%) | Coverage (%) | Overlap (%) | Makespan (Med [IQR]) | Total Length (Med) | Workload Balance | Total Turns (Med [IQR]) | Turn Red. vs BFS (%) | Conflicts | Runtime (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| darp | bfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 19.92 | 174.0 [216.0] | 490.0 | 1.109 | 260.0 [377.0] | 0.0 | 0.00 | 14.76 |
+| darp | dfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 19.77 | 174.0 [215.5] | 490.0 | 1.109 | 239.0 [381.0] | 8.1 | 0.00 | 14.93 |
+| darp | spiral_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 19.77 | 174.0 [215.5] | 490.0 | 1.109 | 243.5 [387.0] | 6.3 | 0.00 | 14.76 |
+| darp | tmstc_greedy | 1470/1470 (100.0%) | 100.0 | 100.00 | 19.77 | 174.0 [215.5] | 490.0 | 1.109 | 227.0 [373.0] | 12.7 | 0.00 | 15.32 |
+| darp | tmstc_star | 1470/1470 (100.0%) | 100.0 | 100.00 | 19.77 | 174.0 [215.5] | 490.0 | 1.109 | 222.5 [368.8] | 14.4 | 0.00 | 31.09 |
+| voronoi_geodesic | bfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 10.17 | 224.0 [357.5] | 464.0 | 1.657 | 246.0 [370.8] | 0.0 | 0.00 | 4.19 |
+| voronoi_geodesic | dfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.97 | 223.0 [356.0] | 464.0 | 1.659 | 220.0 [374.0] | 10.6 | 0.00 | 4.32 |
+| voronoi_geodesic | spiral_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.97 | 223.0 [357.5] | 464.0 | 1.660 | 227.0 [379.0] | 7.7 | 0.00 | 4.24 |
+| voronoi_geodesic | tmstc_greedy | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.97 | 223.0 [356.0] | 464.0 | 1.659 | 208.0 [368.0] | 15.4 | 0.00 | 4.66 |
+| voronoi_geodesic | tmstc_star | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.98 | 223.0 [357.5] | 464.0 | 1.659 | 201.5 [363.0] | 18.1 | 0.00 | 19.65 |
+| kmeans_connected | bfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.13 | 222.0 [386.0] | 460.0 | 1.781 | 235.0 [360.8] | 0.0 | 0.00 | 7.41 |
+| kmeans_connected | dfs_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.01 | 222.0 [386.0] | 459.0 | 1.783 | 211.0 [369.8] | 10.2 | 0.00 | 7.45 |
+| kmeans_connected | spiral_stc | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.01 | 222.0 [386.0] | 458.0 | 1.783 | 218.0 [377.0] | 7.2 | 0.00 | 7.40 |
+| kmeans_connected | tmstc_greedy | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.01 | 222.0 [386.0] | 460.0 | 1.784 | 192.0 [368.8] | 18.3 | 0.00 | 7.98 |
+| kmeans_connected | tmstc_star | 1470/1470 (100.0%) | 100.0 | 100.00 | 9.02 | 222.0 [386.0] | 460.0 | 1.784 | 190.0 [363.0] | 19.1 | 0.00 | 22.92 |
+| rooted_tree_cover | even_tree_cover | 1470/1470 (100.0%) | 100.0 | 100.00 | 103.85 | 356.0 [367.5] | 898.0 | 1.342 | 329.0 [548.8] | -26.5 | 0.48 | 45.10 |
 
 #### Per-Map Summary Under TMSTC\* (`results/coverage_analysis/tables/stc_per_map_summary.md`)
 
-| Map | Partitioner | 4-Conn (%) | Coverage (%) | Makespan (Med [IQR]) | Balance (Med) | Total Turns (Med) | Total Time (ms) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| maze_24x24 | darp | 100.0 | 100.00 | 88.0 [57.5] | 1.101 | 132.0 | 29.62 |
-| maze_24x24 | voronoi_geodesic | 100.0 | 100.00 | 119.0 [67.5] | 1.517 | 114.0 | 17.62 |
-| maze_24x24 | voronoi_euclidean | 27.6 | 92.65 | 126.0 [75.5] | 1.672 | 115.0 | 16.60 |
-| maze_24x24 | kmeans | 19.0 | 70.34 | 88.0 [69.5] | 1.741 | 77.5 | 15.25 |
-| maze_24x24 | rooted_tree_cover | 100.0 | 100.00 | 196.0 [150.0] | 1.397 | 389.0 | 27.96 |
-| open_obstacles_24x24 | darp | 100.0 | 100.00 | 102.0 [70.0] | 1.057 | 220.0 | 32.65 |
-| open_obstacles_24x24 | voronoi_geodesic | 100.0 | 100.00 | 152.0 [79.5] | 1.581 | 200.5 | 23.24 |
-| open_obstacles_24x24 | voronoi_euclidean | 80.5 | 99.90 | 156.0 [91.5] | 1.610 | 211.0 | 22.53 |
-| open_obstacles_24x24 | kmeans | 30.5 | 78.27 | 106.0 [88.0] | 1.409 | 154.0 | 21.78 |
-| open_obstacles_24x24 | rooted_tree_cover | 100.0 | 100.00 | 248.0 [166.0] | 1.354 | 204.5 | 42.16 |
-| room_24x24 | darp | 100.0 | 100.00 | 106.0 [59.0] | 1.098 | 185.0 | 30.58 |
-| room_24x24 | voronoi_geodesic | 100.0 | 100.00 | 137.0 [76.0] | 1.574 | 155.0 | 21.00 |
-| room_24x24 | voronoi_euclidean | 4.8 | 94.54 | 146.0 [75.0] | 1.626 | 155.0 | 19.96 |
-| room_24x24 | kmeans | 5.7 | 74.17 | 102.0 [70.0] | 1.516 | 108.0 | 18.04 |
-| room_24x24 | rooted_tree_cover | 100.0 | 100.00 | 214.0 [166.0] | 1.314 | 329.0 | 35.32 |
-| warehouse_24x24 | darp | 100.0 | 100.00 | 90.0 [50.0] | 1.099 | 167.5 | 26.98 |
-| warehouse_24x24 | voronoi_geodesic | 100.0 | 100.00 | 116.0 [61.5] | 1.519 | 159.0 | 17.41 |
-| warehouse_24x24 | voronoi_euclidean | 56.7 | 99.12 | 119.0 [64.0] | 1.581 | 164.0 | 16.66 |
-| warehouse_24x24 | kmeans | 26.7 | 76.85 | 87.0 [65.5] | 1.516 | 126.0 | 15.32 |
-| warehouse_24x24 | rooted_tree_cover | 100.0 | 100.00 | 191.0 [110.0] | 1.333 | 263.0 | 28.67 |
+| Map | Partitioner | Valid 100% Cov | 4-Conn (%) | Coverage (%) | Makespan (Med [IQR]) | Balance (Med) | Total Turns (Med) | Total Time (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| maze_24x24 | darp | 210/210 (100.0%) | 100.0 | 100.00 | 88.0 [57.5] | 1.101 | 132.0 | 24.45 |
+| maze_24x24 | voronoi_geodesic | 210/210 (100.0%) | 100.0 | 100.00 | 119.0 [67.5] | 1.517 | 114.0 | 15.42 |
+| maze_24x24 | kmeans_connected | 210/210 (100.0%) | 100.0 | 100.00 | 143.0 [74.0] | 1.739 | 102.0 | 17.83 |
+| maze_24x24 | voronoi_euclidean | 58/210 (27.6%) | 27.6 | 92.65 | Invalid (<100% cov) | -- | -- | 14.41 |
+| maze_24x24 | kmeans | 40/210 (19.0%) | 19.0 | 70.34 | Invalid (<100% cov) | -- | -- | 13.04 |
+| maze_24x24 | rooted_tree_cover | 210/210 (100.0%) | 100.0 | 100.00 | 196.0 [150.0] | 1.397 | 389.0 | 29.55 |
+| movingai_berlin_48x48 | darp | 210/210 (100.0%) | 100.0 | 100.00 | 411.0 [274.5] | 1.143 | 912.5 | 124.42 |
+| movingai_berlin_48x48 | voronoi_geodesic | 210/210 (100.0%) | 100.0 | 100.00 | 695.0 [312.5] | 1.881 | 877.5 | 60.10 |
+| movingai_berlin_48x48 | kmeans_connected | 210/210 (100.0%) | 100.0 | 100.00 | 713.0 [322.0] | 2.000 | 868.0 | 67.68 |
+| movingai_berlin_48x48 | voronoi_euclidean | 1/210 (0.5%) | 0.5 | 86.36 | Invalid (<100% cov) | -- | -- | 51.59 |
+| movingai_berlin_48x48 | kmeans | 0/210 (0.0%) | 0.0 | 62.02 | Invalid (<100% cov) | -- | -- | 42.23 |
+| movingai_berlin_48x48 | rooted_tree_cover | 210/210 (100.0%) | 100.0 | 100.00 | 755.0 [618.5] | 1.352 | 1137.5 | 150.48 |
+| movingai_den312d_48x48 | darp | 210/210 (100.0%) | 100.0 | 100.00 | 293.0 [156.0] | 1.150 | 555.0 | 89.08 |
+| movingai_den312d_48x48 | voronoi_geodesic | 210/210 (100.0%) | 100.0 | 100.00 | 464.0 [252.5] | 2.047 | 523.0 | 41.06 |
+| movingai_den312d_48x48 | kmeans_connected | 210/210 (100.0%) | 100.0 | 100.00 | 482.0 [259.5] | 2.283 | 516.0 | 46.83 |
+| movingai_den312d_48x48 | voronoi_euclidean | 1/210 (0.5%) | 0.5 | 79.95 | Invalid (<100% cov) | -- | -- | 32.82 |
+| movingai_den312d_48x48 | kmeans | 9/210 (4.3%) | 4.3 | 57.18 | Invalid (<100% cov) | -- | -- | 27.47 |
+| movingai_den312d_48x48 | rooted_tree_cover | 210/210 (100.0%) | 100.0 | 100.00 | 592.0 [320.0] | 1.329 | 773.0 | 98.31 |
+| movingai_warehouse_48x48 | darp | 210/210 (100.0%) | 100.0 | 100.00 | 300.0 [200.5] | 1.178 | 289.5 | 51.76 |
+| movingai_warehouse_48x48 | voronoi_geodesic | 210/210 (100.0%) | 100.0 | 100.00 | 465.0 [212.0] | 1.691 | 249.0 | 38.98 |
+| movingai_warehouse_48x48 | kmeans_connected | 210/210 (100.0%) | 100.0 | 100.00 | 499.0 [207.5] | 1.929 | 231.5 | 43.97 |
+| movingai_warehouse_48x48 | voronoi_euclidean | 45/210 (21.4%) | 21.4 | 92.56 | Invalid (<100% cov) | -- | -- | 35.88 |
+| movingai_warehouse_48x48 | kmeans | 29/210 (13.8%) | 13.8 | 67.05 | Invalid (<100% cov) | -- | -- | 29.51 |
+| movingai_warehouse_48x48 | rooted_tree_cover | 210/210 (100.0%) | 100.0 | 100.00 | 516.0 [421.0] | 1.326 | 145.0 | 91.32 |
+| open_obstacles_24x24 | darp | 210/210 (100.0%) | 100.0 | 100.00 | 102.0 [70.0] | 1.057 | 220.0 | 26.11 |
+| open_obstacles_24x24 | voronoi_geodesic | 210/210 (100.0%) | 100.0 | 100.00 | 152.0 [79.5] | 1.581 | 200.5 | 19.06 |
+| open_obstacles_24x24 | kmeans_connected | 210/210 (100.0%) | 100.0 | 100.00 | 151.0 [94.0] | 1.507 | 189.0 | 22.19 |
+| open_obstacles_24x24 | voronoi_euclidean | 169/210 (80.5%) | 80.5 | 99.90 | Invalid (<100% cov) | -- | -- | 18.53 |
+| open_obstacles_24x24 | kmeans | 64/210 (30.5%) | 30.5 | 78.27 | Invalid (<100% cov) | -- | -- | 17.15 |
+| open_obstacles_24x24 | rooted_tree_cover | 210/210 (100.0%) | 100.0 | 100.00 | 248.0 [166.0] | 1.354 | 204.5 | 41.84 |
+| room_24x24 | darp | 210/210 (100.0%) | 100.0 | 100.00 | 106.0 [59.0] | 1.098 | 185.0 | 24.53 |
+| room_24x24 | voronoi_geodesic | 210/210 (100.0%) | 100.0 | 100.00 | 137.0 [76.0] | 1.574 | 155.0 | 17.23 |
+| room_24x24 | kmeans_connected | 210/210 (100.0%) | 100.0 | 100.00 | 148.0 [101.0] | 1.583 | 144.5 | 20.09 |
+| room_24x24 | voronoi_euclidean | 10/210 (4.8%) | 4.8 | 94.54 | Invalid (<100% cov) | -- | -- | 16.52 |
+| room_24x24 | kmeans | 12/210 (5.7%) | 5.7 | 74.17 | Invalid (<100% cov) | -- | -- | 14.98 |
+| room_24x24 | rooted_tree_cover | 210/210 (100.0%) | 100.0 | 100.00 | 214.0 [166.0] | 1.314 | 329.0 | 34.77 |
+| warehouse_24x24 | darp | 210/210 (100.0%) | 100.0 | 100.00 | 90.0 [50.0] | 1.099 | 167.5 | 21.21 |
+| warehouse_24x24 | voronoi_geodesic | 210/210 (100.0%) | 100.0 | 100.00 | 116.0 [61.5] | 1.519 | 159.0 | 14.21 |
+| warehouse_24x24 | kmeans_connected | 210/210 (100.0%) | 100.0 | 100.00 | 129.0 [76.0] | 1.569 | 154.5 | 16.43 |
+| warehouse_24x24 | voronoi_euclidean | 119/210 (56.7%) | 56.7 | 99.12 | Invalid (<100% cov) | -- | -- | 13.79 |
+| warehouse_24x24 | kmeans | 56/210 (26.7%) | 26.7 | 76.85 | Invalid (<100% cov) | -- | -- | 12.38 |
+| warehouse_24x24 | rooted_tree_cover | 210/210 (100.0%) | 100.0 | 100.00 | 191.0 [110.0] | 1.333 | 263.0 | 28.63 |
 
 #### Supplementary Workload Balance, Heading Changes, and Runtime Breakdown (`results/coverage_analysis/tables/stc_workload_runtime_breakdown.md`)
 
-| Partitioner | Planner | 4-Conn (%) | Len Std (Med) | Len Max/Min (Med) | Area Std (Med) | Area Max/Min (Med) | 90-deg Turns (Med) | 180-deg Turns (Med) | Part. Time (ms) | STC/Route Time (ms) | Total Time (ms) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| darp | bfs_stc | 100.0 | 4.71 | 1.171 | 0.35 | 1.009 | 156.0 | 17.0 | 10.08 | 3.15 | 13.40 |
-| darp | dfs_stc | 100.0 | 4.67 | 1.167 | 0.35 | 1.009 | 146.0 | 16.0 | 10.08 | 3.15 | 13.55 |
-| darp | spiral_stc | 100.0 | 4.70 | 1.169 | 0.35 | 1.009 | 149.0 | 16.0 | 10.08 | 3.19 | 13.49 |
-| darp | tmstc_greedy | 100.0 | 4.71 | 1.167 | 0.35 | 1.009 | 139.0 | 16.0 | 10.08 | 3.60 | 13.91 |
-| darp | tmstc_star | 100.0 | 4.71 | 1.167 | 0.35 | 1.009 | 138.0 | 16.0 | 10.08 | 19.76 | 30.50 |
-| voronoi_geodesic | bfs_stc | 100.0 | 31.27 | 3.144 | 30.13 | 3.392 | 155.0 | 12.0 | 0.61 | 3.11 | 3.74 |
-| voronoi_geodesic | dfs_stc | 100.0 | 31.27 | 3.144 | 30.13 | 3.392 | 143.0 | 12.0 | 0.61 | 3.11 | 3.76 |
-| voronoi_geodesic | spiral_stc | 100.0 | 31.27 | 3.144 | 30.13 | 3.392 | 145.0 | 12.0 | 0.61 | 3.12 | 3.77 |
-| voronoi_geodesic | tmstc_greedy | 100.0 | 31.27 | 3.144 | 30.13 | 3.392 | 135.0 | 12.0 | 0.61 | 3.52 | 4.16 |
-| voronoi_geodesic | tmstc_star | 100.0 | 31.27 | 3.144 | 30.13 | 3.392 | 133.0 | 12.0 | 0.61 | 19.39 | 20.02 |
-| voronoi_euclidean | dfs_stc | 42.4 | 32.77 | 3.571 | 31.08 | 3.458 | 143.5 | 14.0 | 0.13 | 3.09 | 3.22 |
-| voronoi_euclidean | tmstc_star | 42.4 | 32.77 | 3.567 | 31.08 | 3.458 | 131.5 | 14.0 | 0.13 | 19.15 | 19.30 |
-| kmeans | dfs_stc | 20.5 | 26.63 | 1.236 | 8.81 | 1.372 | 110.0 | 8.0 | 2.23 | 2.57 | 4.95 |
-| kmeans | tmstc_star | 20.5 | 26.63 | 1.236 | 8.81 | 1.372 | 100.0 | 8.0 | 2.23 | 14.93 | 17.33 |
-| rooted_tree_cover | even_tree_cover | 100.0 | 33.41 | 1.821 | - | - | 161.5 | 70.0 | 0.00 | 33.18 | 33.18 |
+| Partitioner | Planner | Valid 100% Cov | 4-Conn (%) | Len Std (Med) | Len Max/Min (Med) | Area Std (Med) | Area Max/Min (Med) | 90-deg Turns (Med) | 180-deg Turns (Med) | Part. Time (ms) | STC/Route Time (ms) | Total Time (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| darp | bfs_stc | 1470/1470 (100.0%) | 100.0 | 8.68 | 1.231 | 0.47 | 1.008 | 216.0 | 25.0 | 9.71 | 3.56 | 14.76 |
+| darp | dfs_stc | 1470/1470 (100.0%) | 100.0 | 8.91 | 1.231 | 0.47 | 1.008 | 195.0 | 25.0 | 9.71 | 3.56 | 14.93 |
+| darp | spiral_stc | 1470/1470 (100.0%) | 100.0 | 8.91 | 1.231 | 0.47 | 1.008 | 200.5 | 25.0 | 9.71 | 3.56 | 14.76 |
+| darp | tmstc_greedy | 1470/1470 (100.0%) | 100.0 | 8.73 | 1.232 | 0.47 | 1.008 | 182.0 | 25.0 | 9.71 | 3.98 | 15.32 |
+| darp | tmstc_star | 1470/1470 (100.0%) | 100.0 | 8.79 | 1.231 | 0.47 | 1.008 | 179.0 | 24.0 | 9.71 | 18.75 | 31.09 |
+| voronoi_geodesic | bfs_stc | 1470/1470 (100.0%) | 100.0 | 53.00 | 4.111 | 50.47 | 4.406 | 211.0 | 20.0 | 0.72 | 3.47 | 4.19 |
+| voronoi_geodesic | dfs_stc | 1470/1470 (100.0%) | 100.0 | 53.00 | 4.111 | 50.47 | 4.406 | 182.5 | 20.0 | 0.72 | 3.60 | 4.32 |
+| voronoi_geodesic | spiral_stc | 1470/1470 (100.0%) | 100.0 | 53.00 | 4.111 | 50.47 | 4.406 | 188.0 | 20.0 | 0.72 | 3.54 | 4.24 |
+| voronoi_geodesic | tmstc_greedy | 1470/1470 (100.0%) | 100.0 | 53.00 | 4.111 | 50.47 | 4.406 | 166.0 | 20.0 | 0.72 | 3.97 | 4.66 |
+| voronoi_geodesic | tmstc_star | 1470/1470 (100.0%) | 100.0 | 53.08 | 4.111 | 50.47 | 4.406 | 162.0 | 19.0 | 0.72 | 18.93 | 19.65 |
+| kmeans_connected | bfs_stc | 1470/1470 (100.0%) | 100.0 | 72.84 | 1.524 | 67.50 | 122.000 | 206.0 | 17.0 | 4.02 | 3.49 | 7.41 |
+| kmeans_connected | dfs_stc | 1470/1470 (100.0%) | 100.0 | 72.84 | 1.522 | 67.50 | 122.000 | 179.0 | 17.0 | 4.02 | 3.52 | 7.45 |
+| kmeans_connected | spiral_stc | 1470/1470 (100.0%) | 100.0 | 72.84 | 1.524 | 67.50 | 122.000 | 183.5 | 17.0 | 4.02 | 3.51 | 7.40 |
+| kmeans_connected | tmstc_greedy | 1470/1470 (100.0%) | 100.0 | 72.84 | 1.522 | 67.50 | 122.000 | 158.0 | 17.0 | 4.02 | 4.01 | 7.98 |
+| kmeans_connected | tmstc_star | 1470/1470 (100.0%) | 100.0 | 72.84 | 1.522 | 67.50 | 122.000 | 154.0 | 16.0 | 4.02 | 18.97 | 22.92 |
+| voronoi_euclidean | dfs_stc | 403/1470 (27.4%) | 27.4 | Invalid (<100% cov) | -- | -- | -- | -- | -- | 0.11 | 3.50 | 3.61 |
+| voronoi_euclidean | tmstc_star | 403/1470 (27.4%) | 27.4 | Invalid (<100% cov) | -- | -- | -- | -- | -- | 0.11 | 18.76 | 18.83 |
+| kmeans | dfs_stc | 210/1470 (14.3%) | 14.3 | Invalid (<100% cov) | -- | -- | -- | -- | -- | 2.59 | 3.17 | 5.69 |
+| kmeans | tmstc_star | 210/1470 (14.3%) | 14.3 | Invalid (<100% cov) | -- | -- | -- | -- | -- | 2.59 | 15.78 | 18.44 |
+| rooted_tree_cover | even_tree_cover | 1470/1470 (100.0%) | 100.0 | 56.12 | 1.839 | -- | -- | 180.0 | 74.0 | 0.00 | 45.10 | 45.10 |
 
 #### Selected Paired Wilcoxon Signed-Rank Tests with Holm-Bonferroni Correction (`results/coverage_analysis/tables/stc_wilcoxon_tests.md`)
 
 | Metric | Comparison | Median A | Median B | Adj. p | Sig (0.05) | A12 |
 | --- | --- | ---: | ---: | ---: | :---: | ---: |
-| total_turns | darp+tmstc_star vs darp+bfs_stc | 168.50 | 189.00 | 4.392e-126 | Yes | 0.384 |
-| total_turns | darp+tmstc_star vs darp+dfs_stc | 168.50 | 179.00 | 4.523e-131 | Yes | 0.431 |
-| total_turns | darp+tmstc_star vs darp+spiral_stc | 168.50 | 181.00 | 2.753e-133 | Yes | 0.415 |
-| total_turns | darp+tmstc_star vs darp+tmstc_greedy | 168.50 | 171.00 | 2.419e-96 | Yes | 0.480 |
-| makespan | darp+tmstc_star vs darp+dfs_stc | 96.00 | 96.00 | 0.08004 | No | 0.500 |
-| total_turns | voronoi_geodesic+tmstc_star vs voronoi_geodesic+bfs_stc | 152.00 | 178.00 | 2.751e-126 | Yes | 0.345 |
-| makespan | darp+tmstc_star vs voronoi_geodesic+tmstc_star | 96.00 | 132.00 | 1.377e-135 | Yes | 0.294 |
-| workload_balance_ratio | darp+tmstc_star vs voronoi_geodesic+tmstc_star | 1.09 | 1.55 | 1.189e-137 | Yes | 0.060 |
-| total_length | darp+tmstc_star vs voronoi_geodesic+tmstc_star | 428.00 | 400.00 | 8.265e-115 | Yes | 0.658 |
-| runtime_sec | darp+tmstc_star vs voronoi_geodesic+tmstc_star | 0.03 | 0.02 | 3.386e-132 | Yes | 0.924 |
-| coverage_pct | darp+tmstc_star vs voronoi_euclidean+tmstc_star | 100.00 | 99.52 | 2.554e-80 | Yes | 0.788 |
-| coverage_pct | darp+tmstc_star vs kmeans+tmstc_star | 100.00 | 75.00 | 3.776e-110 | Yes | 0.898 |
-| makespan | darp+tmstc_star vs even_tree_cover | 96.00 | 210.00 | 1.1e-137 | Yes | 0.087 |
+| total_turns | darp+tmstc_star vs darp+bfs_stc | 222.50 | 260.00 | 7.232e-230 | Yes | 0.438 |
+| total_turns | darp+tmstc_star vs darp+dfs_stc | 222.50 | 239.00 | 7.397e-234 | Yes | 0.463 |
+| total_turns | darp+tmstc_star vs darp+spiral_stc | 222.50 | 243.50 | 3.725e-236 | Yes | 0.452 |
+| total_turns | darp+tmstc_star vs darp+tmstc_greedy | 222.50 | 227.00 | 8.316e-188 | Yes | 0.489 |
+| makespan | darp+tmstc_star vs darp+dfs_stc | 174.00 | 174.00 | 0.007576 | Yes | 0.500 |
+| total_turns | voronoi_geodesic+tmstc_star vs voronoi_geodesic+bfs_stc | 201.50 | 246.00 | 1.17e-231 | Yes | 0.418 |
+| total_turns | kmeans_connected+tmstc_star vs kmeans_connected+bfs_stc | 190.00 | 235.00 | 3.076e-232 | Yes | 0.409 |
+| makespan | darp+tmstc_star vs voronoi_geodesic+tmstc_star | 174.00 | 223.00 | 1.755e-235 | Yes | 0.375 |
+| workload_balance_ratio | darp+tmstc_star vs voronoi_geodesic+tmstc_star | 1.11 | 1.66 | 7.658e-240 | Yes | 0.077 |
+| makespan | darp+tmstc_star vs kmeans_connected+tmstc_star | 174.00 | 222.00 | 3.832e-221 | Yes | 0.368 |
+| workload_balance_ratio | darp+tmstc_star vs kmeans_connected+tmstc_star | 1.11 | 1.78 | 1.188e-232 | Yes | 0.118 |
+| makespan | voronoi_geodesic+tmstc_star vs kmeans_connected+tmstc_star | 223.00 | 222.00 | 3.405e-12 | Yes | 0.485 |
+| workload_balance_ratio | voronoi_geodesic+tmstc_star vs kmeans_connected+tmstc_star | 1.66 | 1.78 | 9.062e-18 | Yes | 0.444 |
+| coverage_pct | darp+tmstc_star vs voronoi_euclidean+tmstc_star | 100.00 | 96.00 | 3.147e-175 | Yes | 0.863 |
+| coverage_pct | darp+tmstc_star vs kmeans+tmstc_star | 100.00 | 69.63 | 1.74e-206 | Yes | 0.929 |
+| makespan | darp+tmstc_star vs even_tree_cover | 174.00 | 356.00 | 2.877e-240 | Yes | 0.248 |
 
 Key findings:
-- **DARP (Member 1) + TMSTC\* (Member 2) dominates full-coverage makespan and workload balance:** Compared to `voronoi_geodesic + tmstc_star`, `darp + tmstc_star` cuts median makespan by **27.3%** (`96.0` vs `132.0`, adj. $p = 1.377 \times 10^{-135}$) and reduces workload balance ratio from `1.548` to **`1.085`** (Jain fairness `0.997` vs `0.866`, path-length std dev `4.71` vs `31.27`), while maintaining 100% 4-connectivity, 100% coverage, and 0 conflicts. The trade-off is slightly higher total length (`428.0` vs `400.0`), overlap (`12.84%` vs `7.43%`), and partitioning time (`10.08 ms` vs `0.61 ms`) due to DARP's non-convex equal-area boundaries.
-- **4-connectivity is essential for STC coverage:** `voronoi_euclidean` (42.4% connected) and `kmeans` (20.5% connected) produce disconnected islands behind obstacles, dropping mean coverage to `96.55%` and `74.91%` respectively. The apparently lower makespan of `kmeans` (`92.0`) is solely an artifact of leaving ~25% of free cells uncovered.
-- **TMSTC\* turn reduction generalizes across partitioners:** `tmstc_star` significantly reduces median total turns on both `darp` (**10.8%** vs `bfs_stc`, adj. $p = 4.392 \times 10^{-126}$) and `voronoi_geodesic` (**14.6%** vs `bfs_stc`, adj. $p = 2.751 \times 10^{-126}$) without degrading makespan.
+- **DARP (Member 1) + TMSTC\* (Member 2) dominates valid full-coverage makespan and workload balance:** Across all 7 maps (1,470 paired runs), `darp + tmstc_star` cuts median makespan by **22.0%** vs `voronoi_geodesic + tmstc_star` (`174.0` vs `223.0`, adj. $p = 1.755 \times 10^{-235}$) and by **21.6%** vs `kmeans_connected + tmstc_star` (`174.0` vs `222.0`, adj. $p = 3.832 \times 10^{-221}$), while reducing workload balance ratio to **`1.109`** vs `1.659` (`voronoi_geodesic`) and `1.784` (`kmeans_connected`), with Jain fairness `0.994` vs `0.824` and `0.675`, 100% 4-connectivity, 100% coverage, and 0 conflicts. On the three real $48\times 48$ MovingAI maps the makespan advantage widens further: `411.0` vs `695.0`/`713.0` on `movingai_berlin_48x48`, `293.0` vs `464.0`/`482.0` on `movingai_den312d_48x48`, and `300.0` vs `465.0`/`499.0` on `movingai_warehouse_48x48`. The trade-off is higher total length (`490.0` vs `464.0`/`460.0`), overlap (`19.77%` vs `9.98%`/`9.02%`), and partitioning time (`9.71 ms` vs `0.72 ms`/`4.02 ms`).
+- **4-connectivity is essential for STC coverage (invalid methods excluded from makespan/balance comparisons):** Unrepaired `voronoi_euclidean` (`403/1470 = 27.4%` valid, mean coverage `92.15%`) and `kmeans` (`210/1470 = 14.3%` valid, mean coverage `69.41%`) produce disconnected islands behind obstacles—dropping to `0.5%` and `0.0%` valid on `movingai_berlin_48x48`—and are therefore marked `Invalid (<100% cov)` and excluded from makespan/length/turns/balance comparisons and Wilcoxon tests on those metrics.
+- **TMSTC\* turn reduction generalizes across all valid 4-connected partitioners:** `tmstc_star` significantly reduces median total turns vs `bfs_stc` on `darp` (**14.4%**, `222.5` vs `260.0`, adj. $p = 7.232 \times 10^{-230}$), `voronoi_geodesic` (**18.1%**, `201.5` vs `246.0`, adj. $p = 1.170 \times 10^{-231}$), and `kmeans_connected` (**19.1%**, `190.0` vs `235.0`, adj. $p = 3.076 \times 10^{-232}$), while preserving identical median makespan (`174.0` vs `174.0`, $A_{12} = 0.500$).
 
 ![Partitioner makespan vs k](../results/coverage_analysis/figures/partitioner_comparison_makespan_vs_k.png)
 ![Partitioner connectivity coverage balance](../results/coverage_analysis/figures/partitioner_connectivity_coverage_balance.png)
@@ -253,7 +292,8 @@ Empirical verification against exact HiGHS MILP on 24 small instances (`results/
 
 ## 5. Limitations and Notes
 
-- `even_tree_cover` exhibits 104.07% overlap and 0.49 conflicts/run because Min-Max Tree Cover does not enforce disjoint partitions and uses double-tree walks; it serves as a theoretical makespan reference rather than a collision-free planner.
-- Unconstrained geometric partitioners (`voronoi_euclidean` and `kmeans`) frequently produce disconnected robot regions around obstacles, reducing STC coverage to 96.55% and 74.91%; full 100% coverage under STC requires 4-connected partitioners (`darp` or `voronoi_geodesic`).
-- Reproduction of the published TMSTC\* turn reduction (22.4%) is partial: 10.8% median reduction vs BFS on DARP partitions and 14.6% on Geodesic Voronoi partitions on our 24x24 MovingAI maps, because smaller regions have a higher ratio of partial-megacell fringe boundaries.
-- Authors' code was not used. Libraries: `numpy`, `scipy` (HiGHS MILP), `matplotlib`. Declare in the final appendix that an AI assistant was used for coding and documentation support.
+- `even_tree_cover` exhibits 103.85% overlap and 0.48 conflicts/run because Min-Max Tree Cover does not enforce disjoint partitions and uses double-tree walks; it serves as a theoretical makespan reference rather than a collision-free planner.
+- Unconstrained geometric partitioners (`voronoi_euclidean` and `kmeans`) frequently produce disconnected robot regions around obstacles, reducing mean STC coverage to 92.15% (27.4% valid) and 69.41% (14.3% valid); they are marked `Invalid (<100% cov)` and excluded from makespan/length/turns/balance comparisons. Full 100% coverage under STC requires 4-connected partitioners (`darp`, `voronoi_geodesic`, or `kmeans_connected`).
+- Reproduction of the published TMSTC\* turn reduction (22.4%) is partial on our 7-map suite (4 synthetic 24x24 + 3 downsampled 48x48 MovingAI maps): 14.4% median reduction vs BFS on DARP partitions, 18.1% on Geodesic Voronoi partitions, and 19.1% on Connected k-means partitions, because smaller and fragmented regions have a higher ratio of partial-megacell fringe boundaries.
+- Exact MILP verification covers only small rooted grid instances ($N \le 80$ free cells); full-benchmark optimality gaps in `results/tables/summary_table.md` are computed against an analytical closed-tour lower bound rather than the true optimum.
+- Authors' code was not used. Libraries: `numpy 2.5.5`, `scipy 1.18.1` (HiGHS MILP), `matplotlib 3.11.2`. Declare in the final appendix that an AI assistant was used for coding and documentation support.

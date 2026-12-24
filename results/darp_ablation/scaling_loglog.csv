@@ -1,5 +1,5 @@
 side,grid_cells,n_free,k,weighting,iterations_median,runtime_ms_median,runtime_ms_iqr
-16,256,194,4,additive,3.0,3.238,0.439
-32,1024,887,4,additive,10.0,7.322,0.139
-64,4096,3626,4,additive,12.0,16.676,0.2
-128,16384,13337,4,additive,11.0,45.146,0.684
+16,256,194,4,additive,3.0,4.489,0.92
+32,1024,887,4,additive,10.0,10.468,1.252
+64,4096,3626,4,additive,12.0,22.575,3.434
+128,16384,13337,4,additive,11.0,60.008,5.839

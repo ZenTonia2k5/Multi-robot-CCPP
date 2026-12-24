@@ -58,15 +58,18 @@ from src.utils.map_loader import (
 from src.visualization.visualizer import plot_coverage_paths
 
 
+FULL_COVERAGE_EPS: float = 99.999
+
 PARTITIONERS: tuple[str, ...] = (
     "darp",
     "voronoi_geodesic",
+    "kmeans_connected",
     "voronoi_euclidean",
     "kmeans",
 )
 
 STRICT_CONNECTED_PARTITIONERS: frozenset[str] = frozenset(
-    {"darp", "voronoi_geodesic"}
+    {"darp", "voronoi_geodesic", "kmeans_connected"}
 )
 
 STC_PLANNERS: tuple[str, ...] = (
@@ -82,6 +85,7 @@ PLANNER_METHODS: tuple[str, ...] = STC_PLANNERS + ("even_tree_cover",)
 PARTITIONER_LABELS: dict[str, str] = {
     "darp": "DARP (Mem 1)",
     "voronoi_geodesic": "Voronoi Geodesic (Mem 3)",
+    "kmeans_connected": "Connected k-means (Mem 3)",
     "voronoi_euclidean": "Voronoi Euclidean (Mem 3)",
     "kmeans": "k-means (Mem 3)",
     "rooted_tree_cover": "Even Tree Cover",
@@ -129,6 +133,9 @@ def _run_partitioner(
         return res.assignment, float(res.runtime_sec)
     if partitioner_name == "kmeans":
         res = kmeans_partition(grid, starts)
+        return res.assignment, float(res.runtime_sec)
+    if partitioner_name == "kmeans_connected":
+        res = kmeans_partition(grid, starts, repair_connectivity=True)
         return res.assignment, float(res.runtime_sec)
     raise ValueError(f"Unknown partitioner: {partitioner_name!r}")
 
@@ -315,6 +322,7 @@ def _execute_single_planner(
     extra_metrics: dict[str, Any] = {
         "partition_4_connected": partition_4_connected,
         "all_starts_owned": all_starts_owned,
+        "is_valid_full_coverage": bool(metrics.coverage_pct >= FULL_COVERAGE_EPS),
         "partition_runtime_sec": part_rt,
         "stc_runtime_sec": stc_rt,
         "workload_std_dev": workload_std_dev,
@@ -333,8 +341,21 @@ def _summarize_rows(
     sub: list[dict[str, Any]],
     tracked_metrics: Sequence[str],
 ) -> dict[str, Any]:
+    valid_sub = [r for r in sub if float(r["coverage_pct"]) >= FULL_COVERAGE_EPS]
+    valid_rate = float(len(valid_sub) / len(sub)) if sub else 0.0
+    all_run_metrics = {
+        "coverage_pct",
+        "overlap_pct",
+        "remaining_conflicts",
+        "partition_runtime_sec",
+        "stc_runtime_sec",
+        "runtime_sec",
+        "peak_memory_mb",
+    }
     entry: dict[str, Any] = {
         "n": len(sub),
+        "valid_count": len(valid_sub),
+        "valid_rate": valid_rate,
         "partition_4_connected_rate": float(
             np.mean([1.0 if r["partition_4_connected"] else 0.0 for r in sub])
         )
@@ -347,7 +368,12 @@ def _summarize_rows(
         else 0.0,
     }
     for mname in tracked_metrics:
-        vals = [float(r[mname]) for r in sub if r[mname] is not None]
+        if mname in all_run_metrics:
+            vals = [float(r[mname]) for r in sub if r[mname] is not None]
+        elif valid_rate >= 0.999:
+            vals = [float(r[mname]) for r in valid_sub if r[mname] is not None]
+        else:
+            vals = []
         if vals:
             entry[mname] = summarize_distribution(vals).__dict__
     return entry
@@ -575,18 +601,20 @@ def generate_coverage_figures_and_tables(
     tables_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    connected_parts = [p for p in ("darp", "voronoi_geodesic") if p in selected_partitioners]
+    connected_parts = [
+        p for p in ("darp", "voronoi_geodesic", "kmeans_connected") if p in selected_partitioners
+    ]
     if not connected_parts:
         connected_parts = [selected_partitioners[0]]
 
     md_lines = [
-        "| Partitioner | Planner | 4-Conn (%) | Coverage (%) | Overlap (%) | Makespan (Med [IQR]) | Total Length (Med) | Workload Balance | Total Turns (Med [IQR]) | Turn Red. vs BFS (%) | Conflicts | Runtime (ms) |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Partitioner | Planner | Valid 100% Cov | 4-Conn (%) | Coverage (%) | Overlap (%) | Makespan (Med [IQR]) | Total Length (Med) | Workload Balance | Total Turns (Med [IQR]) | Turn Red. vs BFS (%) | Conflicts | Runtime (ms) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     tex_lines = [
-        r"\begin{tabular}{llrrrrrrrrrr}",
+        r"\begin{tabular}{llrrrrrrrrrrr}",
         r"\hline",
-        r"Partitioner & Planner & 4-Conn (\%) & Cov. (\%) & Ov. (\%) & Makespan & Total Len & Balance & Turns (Med [IQR]) & Red. (\%) & Conf. & Time (ms) \\",
+        r"Partitioner & Planner & Valid (\%) & 4-Conn (\%) & Cov. (\%) & Ov. (\%) & Makespan & Total Len & Balance & Turns (Med [IQR]) & Red. (\%) & Conf. & Time (ms) \\",
         r"\hline",
     ]
 
@@ -606,31 +634,45 @@ def generate_coverage_figures_and_tables(
         if key not in summary_by_part_planner:
             continue
         st = summary_by_part_planner[key]
+        n_tot = int(st["n"])
+        n_val = int(st.get("valid_count", n_tot))
+        val_rate = float(st.get("valid_rate", 1.0))
+        val_str = f"{n_val}/{n_tot} ({100.0 * val_rate:.1f}%)"
+        val_tex = f"{100.0 * val_rate:.1f}"
         conn = 100.0 * float(st.get("partition_4_connected_rate", 1.0))
         cov = st["coverage_pct"]["mean"]
-        ov = st["overlap_pct"]["median"]
-        ms_med = st["makespan"]["median"]
-        ms_iqr = st["makespan"]["iqr"]
-        tl_med = st["total_length"]["median"]
-        bal_med = st["workload_balance_ratio"]["median"]
-        tr_med = st["total_turns"]["median"]
-        tr_iqr = st["total_turns"]["iqr"]
-        red_bfs = 100.0 * (ref_bfs_turns - tr_med) / max(1.0, ref_bfs_turns)
-        conf_mean = st["remaining_conflicts"]["mean"]
         rt_ms = 1000.0 * st["runtime_sec"]["median"]
-
-        md_lines.append(
-            f"| {part} | {pl} | {conn:.1f} | {cov:.2f} | {ov:.2f} | {ms_med:.1f} [{ms_iqr:.1f}] | "
-            f"{tl_med:.1f} | {bal_med:.3f} | {tr_med:.1f} [{tr_iqr:.1f}] | "
-            f"{red_bfs:.1f} | {conf_mean:.2f} | {rt_ms:.2f} |"
-        )
         p_tex = part.replace("_", r"\_")
         m_tex = pl.replace("_", r"\_")
-        tex_lines.append(
-            f"{p_tex} & {m_tex} & {conn:.1f} & {cov:.2f} & {ov:.2f} & {ms_med:.1f} [{ms_iqr:.1f}] & "
-            f"{tl_med:.1f} & {bal_med:.3f} & {tr_med:.1f} [{tr_iqr:.1f}] & "
-            f"{red_bfs:.1f} & {conf_mean:.2f} & {rt_ms:.2f} \\\\"
-        )
+        if val_rate >= 0.999 and "makespan" in st:
+            ov = st["overlap_pct"]["median"]
+            ms_med = st["makespan"]["median"]
+            ms_iqr = st["makespan"]["iqr"]
+            tl_med = st["total_length"]["median"]
+            bal_med = st["workload_balance_ratio"]["median"]
+            tr_med = st["total_turns"]["median"]
+            tr_iqr = st["total_turns"]["iqr"]
+            red_bfs = 100.0 * (ref_bfs_turns - tr_med) / max(1.0, ref_bfs_turns)
+            conf_mean = st["remaining_conflicts"]["mean"]
+            md_lines.append(
+                f"| {part} | {pl} | {val_str} | {conn:.1f} | {cov:.2f} | {ov:.2f} | {ms_med:.1f} [{ms_iqr:.1f}] | "
+                f"{tl_med:.1f} | {bal_med:.3f} | {tr_med:.1f} [{tr_iqr:.1f}] | "
+                f"{red_bfs:.1f} | {conf_mean:.2f} | {rt_ms:.2f} |"
+            )
+            tex_lines.append(
+                f"{p_tex} & {m_tex} & {val_tex} & {conn:.1f} & {cov:.2f} & {ov:.2f} & {ms_med:.1f} [{ms_iqr:.1f}] & "
+                f"{tl_med:.1f} & {bal_med:.3f} & {tr_med:.1f} [{tr_iqr:.1f}] & "
+                f"{red_bfs:.1f} & {conf_mean:.2f} & {rt_ms:.2f} \\\\"
+            )
+        else:
+            md_lines.append(
+                f"| {part} | {pl} | {val_str} | {conn:.1f} | {cov:.2f} | -- | Invalid (<100% cov) | "
+                f"-- | -- | -- | -- | -- | {rt_ms:.2f} |"
+            )
+            tex_lines.append(
+                f"{p_tex} & {m_tex} & {val_tex} & {conn:.1f} & {cov:.2f} & -- & "
+                f"\\multicolumn{{6}}{{c}}{{Invalid ($<$100\\% cov)}} & {rt_ms:.2f} \\\\"
+            )
 
     tex_lines.extend([r"\hline", r"\end{tabular}"])
     (tables_dir / "stc_metrics_summary.md").write_text(
@@ -641,13 +683,13 @@ def generate_coverage_figures_and_tables(
     )
 
     pc_md = [
-        "| Partitioner | Planner | 4-Conn (%) | Coverage (%) | Overlap (%) | Makespan (Med [IQR]) | Total Len (Med) | Balance (Med) | Jain (Med) | Turns (Med [IQR]) | Conflicts | Part. (ms) | STC (ms) | Total (ms) |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Partitioner | Planner | Valid 100% Cov | 4-Conn (%) | Coverage (%) | Makespan (Med [IQR]) | Total Len (Med) | Balance (Med) | Jain (Med) | Turns (Med [IQR]) | Overlap (%) | Conflicts | Part. (ms) | STC (ms) | Total (ms) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     pc_tex = [
-        r"\begin{tabular}{llrrrrrrrrrrrr}",
+        r"\begin{tabular}{llrrrrrrrrrrrrr}",
         r"\hline",
-        r"Partitioner & Planner & 4-Conn (\%) & Cov. (\%) & Ov. (\%) & Makespan & Len & Balance & Jain & Turns & Conf. & Part. & STC & Total \\",
+        r"Partitioner & Planner & Valid (\%) & 4-Conn (\%) & Cov. (\%) & Makespan & Len & Balance & Jain & Turns & Ov. (\%) & Conf. & Part. & STC & Total \\",
         r"\hline",
     ]
     pc_pairs: list[tuple[str, str]] = []
@@ -661,33 +703,48 @@ def generate_coverage_figures_and_tables(
         if key not in summary_by_part_planner:
             continue
         st = summary_by_part_planner[key]
+        n_tot = int(st["n"])
+        n_val = int(st.get("valid_count", n_tot))
+        val_rate = float(st.get("valid_rate", 1.0))
+        val_str = f"{n_val}/{n_tot} ({100.0 * val_rate:.1f}%)"
+        val_tex = f"{100.0 * val_rate:.1f}"
         conn = 100.0 * float(st.get("partition_4_connected_rate", 1.0))
         cov = st["coverage_pct"]["mean"]
-        ov = st["overlap_pct"]["median"]
-        ms_med = st["makespan"]["median"]
-        ms_iqr = st["makespan"]["iqr"]
-        tl_med = st["total_length"]["median"]
-        bal_med = st["workload_balance_ratio"]["median"]
-        jain_med = st["jains_fairness_index"]["median"]
-        tr_med = st["total_turns"]["median"]
-        tr_iqr = st["total_turns"]["iqr"]
-        conf_mean = st["remaining_conflicts"]["mean"]
         p_ms = 1000.0 * st["partition_runtime_sec"]["median"]
         s_ms = 1000.0 * st["stc_runtime_sec"]["median"]
         tot_ms = 1000.0 * st["runtime_sec"]["median"]
-
-        pc_md.append(
-            f"| {part} | {pl} | {conn:.1f} | {cov:.2f} | {ov:.2f} | {ms_med:.1f} [{ms_iqr:.1f}] | "
-            f"{tl_med:.1f} | {bal_med:.3f} | {jain_med:.3f} | {tr_med:.1f} [{tr_iqr:.1f}] | "
-            f"{conf_mean:.2f} | {p_ms:.2f} | {s_ms:.2f} | {tot_ms:.2f} |"
-        )
         p_tex = part.replace("_", r"\_")
         m_tex = pl.replace("_", r"\_")
-        pc_tex.append(
-            f"{p_tex} & {m_tex} & {conn:.1f} & {cov:.2f} & {ov:.2f} & {ms_med:.1f} [{ms_iqr:.1f}] & "
-            f"{tl_med:.1f} & {bal_med:.3f} & {jain_med:.3f} & {tr_med:.1f} [{tr_iqr:.1f}] & "
-            f"{conf_mean:.2f} & {p_ms:.2f} & {s_ms:.2f} & {tot_ms:.2f} \\\\"
-        )
+
+        if val_rate >= 0.999 and "makespan" in st:
+            ov = st["overlap_pct"]["median"]
+            ms_med = st["makespan"]["median"]
+            ms_iqr = st["makespan"]["iqr"]
+            tl_med = st["total_length"]["median"]
+            bal_med = st["workload_balance_ratio"]["median"]
+            jain_med = st["jains_fairness_index"]["median"]
+            tr_med = st["total_turns"]["median"]
+            tr_iqr = st["total_turns"]["iqr"]
+            conf_mean = st["remaining_conflicts"]["mean"]
+            pc_md.append(
+                f"| {part} | {pl} | {val_str} | {conn:.1f} | {cov:.2f} | {ms_med:.1f} [{ms_iqr:.1f}] | "
+                f"{tl_med:.1f} | {bal_med:.3f} | {jain_med:.3f} | {tr_med:.1f} [{tr_iqr:.1f}] | "
+                f"{ov:.2f} | {conf_mean:.2f} | {p_ms:.2f} | {s_ms:.2f} | {tot_ms:.2f} |"
+            )
+            pc_tex.append(
+                f"{p_tex} & {m_tex} & {val_tex} & {conn:.1f} & {cov:.2f} & {ms_med:.1f} [{ms_iqr:.1f}] & "
+                f"{tl_med:.1f} & {bal_med:.3f} & {jain_med:.3f} & {tr_med:.1f} [{tr_iqr:.1f}] & "
+                f"{ov:.2f} & {conf_mean:.2f} & {p_ms:.2f} & {s_ms:.2f} & {tot_ms:.2f} \\\\"
+            )
+        else:
+            pc_md.append(
+                f"| {part} | {pl} | {val_str} | {conn:.1f} | {cov:.2f} | Invalid (<100% cov) | "
+                f"-- | -- | -- | -- | -- | -- | {p_ms:.2f} | {s_ms:.2f} | {tot_ms:.2f} |"
+            )
+            pc_tex.append(
+                f"{p_tex} & {m_tex} & {val_tex} & {conn:.1f} & {cov:.2f} & "
+                f"\\multicolumn{{7}}{{c}}{{Invalid ($<$100\\% cov)}} & {p_ms:.2f} & {s_ms:.2f} & {tot_ms:.2f} \\\\"
+            )
     pc_tex.extend([r"\hline", r"\end{tabular}"])
     (tables_dir / "stc_partitioner_comparison.md").write_text(
         "\n".join(pc_md) + "\n", encoding="utf-8"
@@ -698,13 +755,13 @@ def generate_coverage_figures_and_tables(
 
     maps = sorted({str(r["map"]) for r in rows})
     pm_md = [
-        "| Map | Partitioner | 4-Conn (%) | Coverage (%) | Makespan (Med [IQR]) | Balance (Med) | Total Turns (Med) | Total Time (ms) |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Map | Partitioner | Valid 100% Cov | 4-Conn (%) | Coverage (%) | Makespan (Med [IQR]) | Balance (Med) | Total Turns (Med) | Total Time (ms) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     pm_tex = [
-        r"\begin{tabular}{llrrrrrr}",
+        r"\begin{tabular}{llrrrrrrr}",
         r"\hline",
-        r"Map & Partitioner & 4-Conn (\%) & Cov. (\%) & Makespan (Med [IQR]) & Balance & Turns & Time (ms) \\",
+        r"Map & Partitioner & Valid (\%) & 4-Conn (\%) & Cov. (\%) & Makespan (Med [IQR]) & Balance & Turns & Time (ms) \\",
         r"\hline",
     ]
     for mname in maps:
@@ -715,21 +772,40 @@ def generate_coverage_figures_and_tables(
             if key not in summary_by_map_part_planner:
                 continue
             st = summary_by_map_part_planner[key]
+            ov_st = summary_by_part_planner.get(f"{part}|{pl}", {})
+            n_tot = int(st["n"])
+            n_val = int(st.get("valid_count", n_tot))
+            val_rate = float(st.get("valid_rate", 1.0))
+            ov_rate = float(ov_st.get("valid_rate", 1.0))
+            val_str = f"{n_val}/{n_tot} ({100.0 * val_rate:.1f}%)"
+            val_tex = f"{100.0 * val_rate:.1f}"
             conn = 100.0 * float(st.get("partition_4_connected_rate", 1.0))
             cov = st["coverage_pct"]["mean"]
-            ms_med = st["makespan"]["median"]
-            ms_iqr = st["makespan"]["iqr"]
-            bal_med = st["workload_balance_ratio"]["median"]
-            tr_med = st["total_turns"]["median"]
             tot_ms = 1000.0 * st["runtime_sec"]["median"]
-            pm_md.append(
-                f"| {mname} | {part} | {conn:.1f} | {cov:.2f} | {ms_med:.1f} [{ms_iqr:.1f}] | "
-                f"{bal_med:.3f} | {tr_med:.1f} | {tot_ms:.2f} |"
-            )
-            pm_tex.append(
-                f"{mname.replace('_', r'\_')} & {part.replace('_', r'\_')} & {conn:.1f} & "
-                f"{cov:.2f} & {ms_med:.1f} [{ms_iqr:.1f}] & {bal_med:.3f} & {tr_med:.1f} & {tot_ms:.2f} \\\\"
-            )
+            m_tex = mname.replace("_", r"\_")
+            p_tex = part.replace("_", r"\_")
+            if val_rate >= 0.999 and ov_rate >= 0.999 and "makespan" in st:
+                ms_med = st["makespan"]["median"]
+                ms_iqr = st["makespan"]["iqr"]
+                bal_med = st["workload_balance_ratio"]["median"]
+                tr_med = st["total_turns"]["median"]
+                pm_md.append(
+                    f"| {mname} | {part} | {val_str} | {conn:.1f} | {cov:.2f} | {ms_med:.1f} [{ms_iqr:.1f}] | "
+                    f"{bal_med:.3f} | {tr_med:.1f} | {tot_ms:.2f} |"
+                )
+                pm_tex.append(
+                    f"{m_tex} & {p_tex} & {val_tex} & {conn:.1f} & "
+                    f"{cov:.2f} & {ms_med:.1f} [{ms_iqr:.1f}] & {bal_med:.3f} & {tr_med:.1f} & {tot_ms:.2f} \\\\"
+                )
+            else:
+                pm_md.append(
+                    f"| {mname} | {part} | {val_str} | {conn:.1f} | {cov:.2f} | Invalid (<100% cov) | "
+                    f"-- | -- | {tot_ms:.2f} |"
+                )
+                pm_tex.append(
+                    f"{m_tex} & {p_tex} & {val_tex} & {conn:.1f} & {cov:.2f} & "
+                    f"\\multicolumn{{3}}{{c}}{{Invalid ($<$100\\% cov)}} & {tot_ms:.2f} \\\\"
+                )
     pm_tex.extend([r"\hline", r"\end{tabular}"])
     (tables_dir / "stc_per_map_summary.md").write_text(
         "\n".join(pm_md) + "\n", encoding="utf-8"
@@ -739,13 +815,13 @@ def generate_coverage_figures_and_tables(
     )
 
     sup_md = [
-        "| Partitioner | Planner | 4-Conn (%) | Len Std (Med) | Len Max/Min (Med) | Area Std (Med) | Area Max/Min (Med) | 90-deg Turns (Med) | 180-deg Turns (Med) | Part. Time (ms) | STC/Route Time (ms) | Total Time (ms) |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Partitioner | Planner | Valid 100% Cov | 4-Conn (%) | Len Std (Med) | Len Max/Min (Med) | Area Std (Med) | Area Max/Min (Med) | 90-deg Turns (Med) | 180-deg Turns (Med) | Part. Time (ms) | STC/Route Time (ms) | Total Time (ms) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     sup_tex = [
-        r"\begin{tabular}{llrrrrrrrrrr}",
+        r"\begin{tabular}{llrrrrrrrrrrr}",
         r"\hline",
-        r"Partitioner & Planner & 4-Conn (\%) & Len Std & Len Max/Min & Area Std & Area Max/Min & 90-deg & 180-deg & Part. (ms) & STC (ms) & Total (ms) \\",
+        r"Partitioner & Planner & Valid (\%) & 4-Conn (\%) & Len Std & Len Max/Min & Area Std & Area Max/Min & 90-deg & 180-deg & Part. (ms) & STC (ms) & Total (ms) \\",
         r"\hline",
     ]
     sup_pairs: list[tuple[str, str]] = []
@@ -760,28 +836,47 @@ def generate_coverage_figures_and_tables(
         if key not in summary_by_part_planner:
             continue
         st = summary_by_part_planner[key]
+        n_tot = int(st["n"])
+        n_val = int(st.get("valid_count", n_tot))
+        val_rate = float(st.get("valid_rate", 1.0))
+        val_str = f"{n_val}/{n_tot} ({100.0 * val_rate:.1f}%)"
+        val_tex = f"{100.0 * val_rate:.1f}"
         conn_pct = 100.0 * float(st.get("partition_4_connected_rate", 1.0))
-        l_std = _fmt_opt_median(st, "workload_std_dev", ".2f")
-        l_mm = _fmt_opt_median(st, "workload_max_min_ratio", ".3f")
-        a_std_str = _fmt_opt_median(st, "assigned_cells_std_dev", ".2f")
-        a_mm_str = _fmt_opt_median(st, "assigned_cells_max_min_ratio", ".3f")
-        t90_med = st["turns_90_total"]["median"]
-        t180_med = st["turns_180_total"]["median"]
         p_ms = 1000.0 * st["partition_runtime_sec"]["median"]
         s_ms = 1000.0 * st["stc_runtime_sec"]["median"]
         tot_ms = 1000.0 * st["runtime_sec"]["median"]
-        sup_md.append(
-            f"| {part} | {pl} | {conn_pct:.1f} | {l_std} | {l_mm} | "
-            f"{a_std_str} | {a_mm_str} | {t90_med:.1f} | {t180_med:.1f} | "
-            f"{p_ms:.2f} | {s_ms:.2f} | {tot_ms:.2f} |"
-        )
         p_tex = part.replace("_", r"\_")
         m_tex = pl.replace("_", r"\_")
-        sup_tex.append(
-            f"{p_tex} & {m_tex} & {conn_pct:.1f} & {l_std} & {l_mm} & "
-            f"{a_std_str} & {a_mm_str} & {t90_med:.1f} & {t180_med:.1f} & "
-            f"{p_ms:.2f} & {s_ms:.2f} & {tot_ms:.2f} \\\\"
-        )
+        if val_rate >= 0.999 and "workload_std_dev" in st:
+            l_std = _fmt_opt_median(st, "workload_std_dev", ".2f")
+            l_mm = _fmt_opt_median(st, "workload_max_min_ratio", ".3f")
+            a_std_str = _fmt_opt_median(st, "assigned_cells_std_dev", ".2f")
+            a_mm_str = _fmt_opt_median(st, "assigned_cells_max_min_ratio", ".3f")
+            if a_std_str == "-":
+                a_std_str = "--"
+            if a_mm_str == "-":
+                a_mm_str = "--"
+            t90_med = st["turns_90_total"]["median"]
+            t180_med = st["turns_180_total"]["median"]
+            sup_md.append(
+                f"| {part} | {pl} | {val_str} | {conn_pct:.1f} | {l_std} | {l_mm} | "
+                f"{a_std_str} | {a_mm_str} | {t90_med:.1f} | {t180_med:.1f} | "
+                f"{p_ms:.2f} | {s_ms:.2f} | {tot_ms:.2f} |"
+            )
+            sup_tex.append(
+                f"{p_tex} & {m_tex} & {val_tex} & {conn_pct:.1f} & {l_std} & {l_mm} & "
+                f"{a_std_str} & {a_mm_str} & {t90_med:.1f} & {t180_med:.1f} & "
+                f"{p_ms:.2f} & {s_ms:.2f} & {tot_ms:.2f} \\\\"
+            )
+        else:
+            sup_md.append(
+                f"| {part} | {pl} | {val_str} | {conn_pct:.1f} | Invalid (<100% cov) | "
+                f"-- | -- | -- | -- | -- | {p_ms:.2f} | {s_ms:.2f} | {tot_ms:.2f} |"
+            )
+            sup_tex.append(
+                f"{p_tex} & {m_tex} & {val_tex} & {conn_pct:.1f} & "
+                f"\\multicolumn{{6}}{{c}}{{Invalid ($<$100\\% cov)}} & {p_ms:.2f} & {s_ms:.2f} & {tot_ms:.2f} \\\\"
+            )
     sup_tex.extend([r"\hline", r"\end{tabular}"])
     (tables_dir / "stc_workload_runtime_breakdown.md").write_text(
         "\n".join(sup_md) + "\n", encoding="utf-8"
@@ -892,20 +987,25 @@ def generate_coverage_figures_and_tables(
     fig2.savefig(figures_dir / "stc_metrics_comparison.png", bbox_inches="tight", dpi=150)
     plt.close(fig2)
 
-    fig_mk, axes_mk = plt.subplots(1, len(maps), figsize=(4.5 * len(maps), 4.1), dpi=150)
-    if len(maps) == 1:
-        axes_mk = [axes_mk]
+    ncols_mk = min(4, len(maps))
+    nrows_mk = (len(maps) + ncols_mk - 1) // ncols_mk
+    fig_mk, axes_mk_grid = plt.subplots(
+        nrows_mk, ncols_mk, figsize=(4.4 * ncols_mk, 3.9 * nrows_mk), dpi=150, squeeze=False
+    )
+    axes_mk = list(axes_mk_grid.ravel())
     part_styles: dict[str, tuple[str, str, str]] = {
         "darp": ("#2563eb", "o", "DARP + TMSTC*"),
         "voronoi_geodesic": ("#10b981", "s", "Voronoi Geodesic + TMSTC*"),
-        "voronoi_euclidean": ("#f59e0b", "^", "Voronoi Euclidean + TMSTC*"),
-        "kmeans": ("#ef4444", "D", "k-means + TMSTC*"),
+        "kmeans_connected": ("#06b6d4", "v", "Connected k-means + TMSTC*"),
         "rooted_tree_cover": ("#7c3aed", "x", "Even Tree Cover"),
     }
+    valid_mk_pairs = [
+        (p, "tmstc_star")
+        for p in selected_partitioners
+        if summary_by_part_planner.get(f"{p}|tmstc_star", {}).get("valid_rate", 0.0) >= 0.999
+    ] + [("rooted_tree_cover", "even_tree_cover")]
     for ax, mname in zip(axes_mk, maps):
-        for part, pl in [(p, "tmstc_star") for p in selected_partitioners] + [
-            ("rooted_tree_cover", "even_tree_cover")
-        ]:
+        for part, pl in valid_mk_pairs:
             col, mk, lbl = part_styles.get(part, ("black", "o", part))
             meds, q25s, q75s = [], [], []
             for k in k_vals:
@@ -916,6 +1016,7 @@ def generate_coverage_figures_and_tables(
                     and int(r["k"]) == k
                     and r["partitioner"] == part
                     and r["planner"] == pl
+                    and float(r["coverage_pct"]) >= FULL_COVERAGE_EPS
                 ]
                 q25, med, q75 = np.percentile(vals, [25, 50, 75])
                 meds.append(med)
@@ -944,8 +1045,10 @@ def generate_coverage_figures_and_tables(
         ax.set_ylabel("Makespan (steps)")
         ax.grid(True, linestyle=":", alpha=0.6)
         ax.legend(fontsize=7.0)
+    for ax in axes_mk[len(maps):]:
+        ax.set_visible(False)
     fig_mk.suptitle(
-        "Makespan vs k: All Partitioners (Mem 1 & Mem 3) with TMSTC* vs Tree Cover",
+        "Makespan vs k: 100%-Valid Partitioners with TMSTC* vs Tree Cover",
         fontsize=12,
         fontweight="bold",
     )
@@ -957,17 +1060,24 @@ def generate_coverage_figures_and_tables(
         (p, "tmstc_star", p) for p in selected_partitioners
     ] + [("rooted_tree_cover", "even_tree_cover", "even_tree_cover")]
     bar_labels = [lbl for _, _, lbl in bar_entries]
-    conn_vals = [
-        100.0 * float(summary_by_part_planner[f"{p}|{pl}"]["partition_4_connected_rate"])
+    valid_vals = [
+        100.0 * float(summary_by_part_planner[f"{p}|{pl}"]["valid_rate"])
         for p, pl, _ in bar_entries
     ]
     cov_vals = [
         float(summary_by_part_planner[f"{p}|{pl}"]["coverage_pct"]["mean"])
         for p, pl, _ in bar_entries
     ]
+    valid_bal_entries = [
+        (p, pl, lbl)
+        for p, pl, lbl in bar_entries
+        if summary_by_part_planner[f"{p}|{pl}"]["valid_rate"] >= 0.999
+        and "workload_balance_ratio" in summary_by_part_planner[f"{p}|{pl}"]
+    ]
+    bal_labels = [lbl for _, _, lbl in valid_bal_entries]
     bal_vals = [
         float(summary_by_part_planner[f"{p}|{pl}"]["workload_balance_ratio"]["median"])
-        for p, pl, _ in bar_entries
+        for p, pl, _ in valid_bal_entries
     ]
     part_ms_vals = [
         1000.0 * float(summary_by_part_planner[f"{p}|{pl}"]["partition_runtime_sec"]["median"])
@@ -978,27 +1088,28 @@ def generate_coverage_figures_and_tables(
         for p, pl, _ in bar_entries
     ]
 
-    fig_cb, (ax_c1, ax_c2, ax_c3) = plt.subplots(1, 3, figsize=(15.5, 4.5), dpi=150)
+    fig_cb, (ax_c1, ax_c2, ax_c3) = plt.subplots(1, 3, figsize=(16.0, 4.5), dpi=150)
     xb = np.arange(len(bar_labels))
     w_bar = 0.36
-    ax_c1.bar(xb - w_bar / 2, conn_vals, w_bar, color="#2563eb", label="4-Connected (%)")
-    ax_c1.bar(xb + w_bar / 2, cov_vals, w_bar, color="#10b981", label="Coverage (%)")
+    ax_c1.bar(xb - w_bar / 2, valid_vals, w_bar, color="#2563eb", label="100%-Valid Runs (%)")
+    ax_c1.bar(xb + w_bar / 2, cov_vals, w_bar, color="#10b981", label="Mean Coverage (%)")
     ax_c1.set_xticks(xb)
     ax_c1.set_xticklabels(bar_labels, rotation=20, ha="right", fontsize=8.5)
     ax_c1.set_ylim(0, 112)
     ax_c1.set_ylabel("Percentage (%)")
-    ax_c1.set_title("Connectivity & Coverage (TMSTC*)")
+    ax_c1.set_title("Full-Coverage Validity & Area Coverage (TMSTC*)")
     ax_c1.grid(axis="y", linestyle=":", alpha=0.6)
     ax_c1.legend(fontsize=8)
 
-    bars_bal = ax_c2.bar(xb, bal_vals, width=0.52, color="#f59e0b")
+    xb_bal = np.arange(len(bal_labels))
+    bars_bal = ax_c2.bar(xb_bal, bal_vals, width=0.52, color="#f59e0b")
     ax_c2.axhline(1.0, color="black", linestyle="--", linewidth=1.2, label="Ideal Balance = 1.0")
     for b, val in zip(bars_bal, bal_vals):
         ax_c2.text(b.get_x() + b.get_width() / 2, val + 0.03, f"{val:.2f}", ha="center", va="bottom", fontsize=8)
-    ax_c2.set_xticks(xb)
-    ax_c2.set_xticklabels(bar_labels, rotation=20, ha="right", fontsize=8.5)
+    ax_c2.set_xticks(xb_bal)
+    ax_c2.set_xticklabels(bal_labels, rotation=20, ha="right", fontsize=8.5)
     ax_c2.set_ylabel("Makespan / Mean Length (Lower = Better)")
-    ax_c2.set_title("Workload Balance Ratio (TMSTC*)")
+    ax_c2.set_title("Workload Balance (100%-Valid Methods Only)")
     ax_c2.grid(axis="y", linestyle=":", alpha=0.6)
     ax_c2.legend(fontsize=8)
 
@@ -1074,20 +1185,24 @@ def generate_coverage_figures_and_tables(
         m_paths, m_metrics, m_extra = _execute_single_planner(
             "tmstc_star", maze_grid, m_assign, maze_starts, m_rt, strict_connectivity=strict
         )
+        panel_title = (
+            f"{PARTITIONER_LABELS.get(part, part)}\n"
+            f"conn={m_extra['partition_4_connected']}, cov={m_metrics.coverage_pct:.1f}%, "
+            f"M={m_metrics.makespan}, Bal={m_metrics.workload_balance_ratio:.2f}, T={m_metrics.total_turns}"
+            if m_metrics.coverage_pct >= FULL_COVERAGE_EPS
+            else f"{PARTITIONER_LABELS.get(part, part)}\n"
+            f"conn={m_extra['partition_4_connected']}, cov={m_metrics.coverage_pct:.1f}%, INVALID (<100% cov)"
+        )
         plot_coverage_paths(
             maze_grid,
             m_paths,
             maze_starts,
             assignment=m_assign,
-            title=(
-                f"{PARTITIONER_LABELS.get(part, part)}\n"
-                f"conn={m_extra['partition_4_connected']}, cov={m_metrics.coverage_pct:.1f}%, "
-                f"M={m_metrics.makespan}, Bal={m_metrics.workload_balance_ratio:.2f}, T={m_metrics.total_turns}"
-            ),
+            title=panel_title,
             ax=ax,
         )
     fig4.suptitle(
-        f"4-Way Partitioner Comparison Under TMSTC* on {maze_name} (k=4)",
+        f"Partitioner Comparison Under TMSTC* on {maze_name} (k=4)",
         fontsize=12.5,
         fontweight="bold",
     )
@@ -1268,29 +1383,52 @@ def run_coverage_analysis(
         (("voronoi_geodesic", "tmstc_star"), ("voronoi_geodesic", "dfs_stc"), "total_turns"),
         (("voronoi_geodesic", "tmstc_star"), ("voronoi_geodesic", "spiral_stc"), "total_turns"),
         (("voronoi_geodesic", "tmstc_star"), ("voronoi_geodesic", "tmstc_greedy"), "total_turns"),
+        (("kmeans_connected", "tmstc_star"), ("kmeans_connected", "bfs_stc"), "total_turns"),
+        (("kmeans_connected", "tmstc_star"), ("kmeans_connected", "dfs_stc"), "total_turns"),
+        (("kmeans_connected", "tmstc_star"), ("kmeans_connected", "spiral_stc"), "total_turns"),
+        (("kmeans_connected", "tmstc_star"), ("kmeans_connected", "tmstc_greedy"), "total_turns"),
         (("darp", "tmstc_star"), ("voronoi_geodesic", "tmstc_star"), "makespan"),
         (("darp", "tmstc_star"), ("voronoi_geodesic", "tmstc_star"), "total_length"),
         (("darp", "tmstc_star"), ("voronoi_geodesic", "tmstc_star"), "workload_balance_ratio"),
         (("darp", "tmstc_star"), ("voronoi_geodesic", "tmstc_star"), "total_turns"),
         (("darp", "tmstc_star"), ("voronoi_geodesic", "tmstc_star"), "runtime_sec"),
+        (("darp", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "makespan"),
+        (("darp", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "total_length"),
+        (("darp", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "workload_balance_ratio"),
+        (("darp", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "total_turns"),
+        (("darp", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "runtime_sec"),
+        (("voronoi_geodesic", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "makespan"),
+        (("voronoi_geodesic", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "workload_balance_ratio"),
+        (("voronoi_geodesic", "tmstc_star"), ("kmeans_connected", "tmstc_star"), "total_turns"),
         (("darp", "dfs_stc"), ("voronoi_geodesic", "dfs_stc"), "makespan"),
         (("darp", "dfs_stc"), ("voronoi_geodesic", "dfs_stc"), "workload_balance_ratio"),
-        (("darp", "tmstc_star"), ("voronoi_euclidean", "tmstc_star"), "makespan"),
+        (("darp", "dfs_stc"), ("kmeans_connected", "dfs_stc"), "makespan"),
+        (("darp", "dfs_stc"), ("kmeans_connected", "dfs_stc"), "workload_balance_ratio"),
         (("darp", "tmstc_star"), ("voronoi_euclidean", "tmstc_star"), "coverage_pct"),
-        (("darp", "tmstc_star"), ("voronoi_euclidean", "tmstc_star"), "workload_balance_ratio"),
-        (("darp", "tmstc_star"), ("kmeans", "tmstc_star"), "makespan"),
         (("darp", "tmstc_star"), ("kmeans", "tmstc_star"), "coverage_pct"),
-        (("darp", "tmstc_star"), ("kmeans", "tmstc_star"), "workload_balance_ratio"),
         (("darp", "tmstc_star"), ("rooted_tree_cover", "even_tree_cover"), "makespan"),
         (("darp", "tmstc_star"), ("rooted_tree_cover", "even_tree_cover"), "total_length"),
         (("darp", "tmstc_star"), ("rooted_tree_cover", "even_tree_cover"), "total_turns"),
         (("darp", "tmstc_star"), ("rooted_tree_cover", "even_tree_cover"), "overlap_pct"),
     ]
 
+    valid_only_test_metrics = {
+        "makespan",
+        "total_length",
+        "workload_balance_ratio",
+        "total_turns",
+        "overlap_pct",
+    }
     valid_parts = set(selected_partitioners) | {"rooted_tree_cover"}
     wilcoxon_results = []
     for (part_a, plan_a), (part_b, plan_b), metric_name in candidate_comparisons:
         if part_a not in valid_parts or part_b not in valid_parts:
+            continue
+        st_a = summary_by_part_planner.get(f"{part_a}|{plan_a}", {})
+        st_b = summary_by_part_planner.get(f"{part_b}|{plan_b}", {})
+        if metric_name in valid_only_test_metrics and (
+            st_a.get("valid_rate", 0.0) < 0.999 or st_b.get("valid_rate", 0.0) < 0.999
+        ):
             continue
         lookup_b = {
             (r["map"], r["k"], r["run"]): float(r[metric_name])
@@ -1389,15 +1527,24 @@ def main() -> None:
             if key not in pp:
                 continue
             st = pp[key]
-            print(
-                f"  - {part:18s} + {pl:12s}: makespan={st['makespan']['median']:.1f}, "
-                f"len={st['total_length']['median']:.1f}, "
-                f"turns={st['total_turns']['median']:.1f}, "
-                f"balance={st['workload_balance_ratio']['median']:.3f}, "
-                f"cov={st['coverage_pct']['mean']:.2f}%, "
-                f"conn={100.0 * st['partition_4_connected_rate']:.1f}%, "
-                f"time={1000.0 * st['runtime_sec']['median']:.2f}ms"
-            )
+            if st.get("valid_rate", 0.0) >= 0.999 and "makespan" in st:
+                print(
+                    f"  - {part:18s} + {pl:12s}: makespan={st['makespan']['median']:.1f}, "
+                    f"len={st['total_length']['median']:.1f}, "
+                    f"turns={st['total_turns']['median']:.1f}, "
+                    f"balance={st['workload_balance_ratio']['median']:.3f}, "
+                    f"cov={st['coverage_pct']['mean']:.2f}%, "
+                    f"conn={100.0 * st['partition_4_connected_rate']:.1f}%, "
+                    f"time={1000.0 * st['runtime_sec']['median']:.2f}ms"
+                )
+            else:
+                print(
+                    f"  - {part:18s} + {pl:12s}: valid={st['valid_count']}/{st['n']} "
+                    f"({100.0 * st['valid_rate']:.1f}%), Invalid (<100% cov), "
+                    f"cov={st['coverage_pct']['mean']:.2f}%, "
+                    f"conn={100.0 * st['partition_4_connected_rate']:.1f}%, "
+                    f"time={1000.0 * st['runtime_sec']['median']:.2f}ms"
+                )
     if "rooted_tree_cover|even_tree_cover" in pp:
         st = pp["rooted_tree_cover|even_tree_cover"]
         print(

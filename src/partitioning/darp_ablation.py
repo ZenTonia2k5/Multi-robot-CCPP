@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import os
+import platform
 import sys
 import time
 from pathlib import Path
@@ -23,6 +26,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import scipy
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -95,8 +99,8 @@ def run_ablation_lr(
     grid: np.ndarray,
     starts: Sequence[Coord],
     max_iter: int = 200,
+    repeats: int = 30,
 ) -> List[Dict]:
-    """Ablation 1: Fixed vs decaying learning rate in multiplicative DARP."""
     configs = [
         ("fixed_0.02", 0.02, 1.0),
         ("fixed_0.05", 0.05, 1.0),
@@ -109,37 +113,53 @@ def run_ablation_lr(
     rows: List[Dict] = []
     plt.figure(figsize=(8.2, 4.8))
     for label, lr, decay in configs:
-        solver = DARP(
-            weighting="multiplicative",
-            metric="geodesic",
-            lr=lr,
-            lr_decay=decay,
-            max_iter=max_iter,
-            seed=42,
-        )
-        t0 = time.perf_counter()
-        solver.partition(grid, starts)
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        info = solver.info
-        hist = solver.history["max_diff"]
+        iters_list, darp_md_list, final_md_list, spread_list, osc_list, rt_list = [], [], [], [], [], []
+        all_conn = True
+        rep0_hist: List[float] = []
+        for rep in range(repeats):
+            solver = DARP(
+                weighting="multiplicative",
+                metric="geodesic",
+                lr=lr,
+                lr_decay=decay,
+                max_iter=max_iter,
+                seed=42 + rep,
+            )
+            t0 = time.perf_counter()
+            solver.partition(grid, starts)
+            rt_list.append((time.perf_counter() - t0) * 1000.0)
+            info = solver.info
+            hist = solver.history["max_diff"]
+            if rep == 0:
+                rep0_hist = list(hist)
+            osc = sum(1 for i in range(1, len(hist)) if hist[i] > hist[i - 1])
+            iters_list.append(info["iterations"])
+            darp_md_list.append(int(hist[-1]) if hist else -1)
+            final_md_list.append(info["max_diff_final"])
+            spread_list.append(info["spread_final"])
+            osc_list.append(osc)
+            all_conn = all_conn and bool(info["connected"])
 
-        # Oscillation count: how many times max_diff increases compared to previous iteration
-        osc = sum(1 for i in range(1, len(hist)) if hist[i] > hist[i - 1])
+        med_it = int(round(float(np.median(iters_list))))
+        med_osc = int(round(float(np.median(osc_list))))
         rows.append(
             {
                 "config": label,
                 "lr_init": lr,
                 "lr_decay": decay,
-                "iterations": info["iterations"],
-                "max_diff_darp": int(hist[-1]) if hist else -1,
-                "max_diff_final": info["max_diff_final"],
-                "spread_final": info["spread_final"],
-                "oscillations": osc,
-                "connected": info["connected"],
-                "runtime_ms": round(elapsed_ms, 2),
+                "iterations": med_it,
+                "max_diff_darp": int(round(float(np.median(darp_md_list)))),
+                "max_diff_final": int(round(float(np.median(final_md_list)))),
+                "spread_final": int(round(float(np.median(spread_list)))),
+                "oscillations": med_osc,
+                "connected": all_conn,
+                "runtime_ms": round(float(np.median(rt_list)), 2),
+                "runtime_ms_iqr": round(
+                    float(np.percentile(rt_list, 75) - np.percentile(rt_list, 25)), 2
+                ),
             }
         )
-        plt.plot(hist, label=f"{label} (it={info['iterations']}, osc={osc})", linewidth=1.8)
+        plt.plot(rep0_hist, label=f"{label} (it={med_it}, osc={med_osc})", linewidth=1.8)
 
     plt.xlabel("DARP iteration")
     plt.ylabel("max |count - target| (cells)")
@@ -290,7 +310,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=Path("results/darp_ablation"))
     ap.add_argument("--k", type=int, default=4)
-    ap.add_argument("--repeats", type=int, default=7)
+    ap.add_argument("--repeats", type=int, default=30)
     args = ap.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -298,7 +318,7 @@ def main() -> None:
     u_starts = sample_starts(u_grid, k=args.k, seed=42)
 
     print("Running Ablation 1: Learning rate schedule (multiplicative mode)...")
-    lr_rows = run_ablation_lr(args.out, u_grid, u_starts)
+    lr_rows = run_ablation_lr(args.out, u_grid, u_starts, repeats=args.repeats)
     for r in lr_rows:
         print(f"  {r['config']:18s} | it={r['iterations']:3d} | osc={r['oscillations']:3d} | darp_md={r['max_diff_darp']:3d} | final_md={r['max_diff_final']} | {r['runtime_ms']} ms")
 
@@ -311,6 +331,24 @@ def main() -> None:
     s_rows = run_loglog_scaling(args.out, sides=(16, 32, 64, 128), k=args.k, repeats=args.repeats)
     for r in s_rows:
         print(f"  {r['side']:3d}x{r['side']:<3d} | |V|={r['n_free']:5d} | it={r['iterations_median']:4.1f} | {r['runtime_ms_median']:7.3f} ms (IQR={r['runtime_ms_iqr']})")
+
+    (args.out / "env.json").write_text(
+        json.dumps(
+            {
+                "python_version": platform.python_version(),
+                "platform": platform.platform(),
+                "processor": platform.processor(),
+                "cpu_count": os.cpu_count(),
+                "numpy_version": np.__version__,
+                "scipy_version": scipy.__version__,
+                "matplotlib_version": matplotlib.__version__,
+                "k": args.k,
+                "repeats": args.repeats,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
 
     print(f"\nSaved all CSVs and plots to {args.out}")
 

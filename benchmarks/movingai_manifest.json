@@ -1,0 +1,141 @@
+{
+  "source_name": "Nathan Sturtevant Moving AI Lab 2D Grid / MAPF Benchmarks",
+  "source_pages": [
+    "https://movingai.com/benchmarks/grids.html",
+    "https://movingai.com/benchmarks/mapf.html"
+  ],
+  "source_url": "https://movingai.com/benchmarks/mapf/mapf-map.zip",
+  "license": "Open Data Commons Attribution License v1.0 (ODC-By 1.0), https://opendatacommons.org/licenses/by/1-0/; Dragon Age: Origins and Dragon Age II game maps distributed by Moving AI Lab with BioWare permission for research and testing purposes.",
+  "citations": [
+    "N. R. Sturtevant, Benchmarks for Grid-Based Pathfinding, IEEE TCIAIG, 4(2):144-148, 2012.",
+    "R. Stern et al., Multi-Agent Pathfinding: Definitions, Variants, and Benchmarks, SoCS, pp. 151-158, 2019."
+  ],
+  "downsampling_parameters": {
+    "loader": "src/utils/map_loader.py:load_movingai_map",
+    "downsampler": "src/utils/map_loader.py:downsample_grid",
+    "pocket_sealer": "src/utils/map_loader.py:seal_unreachable_pockets",
+    "writer": "src/utils/map_loader.py:save_movingai_map",
+    "target_shape": [
+      48,
+      48
+    ],
+    "obstacle_threshold": 0.25,
+    "seal_unreachable_pockets": true
+  },
+  "maps": [
+    {
+      "role": "reporting",
+      "family": "city_street",
+      "description": "Real-world urban street map (Berlin) from Moving AI Lab MAPF benchmark",
+      "raw_filename": "Berlin_1_256.map",
+      "raw_sha256": "c1be6a222e9b138e64d65ad50da92fca447f75191af9aa3022994fe3487abe56",
+      "raw_shape": [
+        256,
+        256
+      ],
+      "raw_free_cells": 47540,
+      "downsampled_shape": [
+        48,
+        48
+      ],
+      "downsampled_free_before_seal": 1432,
+      "downsampled_free_after_seal": 1326,
+      "output_path": "benchmarks/movingai_berlin_48x48.map"
+    },
+    {
+      "role": "reporting",
+      "family": "game_dungeon",
+      "description": "Dragon Age: Origins indoor dungeon map (BioWare research permission)",
+      "raw_filename": "den312d.map",
+      "raw_sha256": "1b3d72a358329a9a37d0aed62ad2668ee7882c4c745c73dc8b4f5d75493c79c4",
+      "raw_shape": [
+        81,
+        65
+      ],
+      "raw_free_cells": 2445,
+      "downsampled_shape": [
+        48,
+        48
+      ],
+      "downsampled_free_before_seal": 956,
+      "downsampled_free_after_seal": 953,
+      "output_path": "benchmarks/movingai_den312d_48x48.map"
+    },
+    {
+      "role": "reporting",
+      "family": "warehouse",
+      "description": "Structured warehouse aisles map from Moving AI Lab MAPF benchmark",
+      "raw_filename": "warehouse-10-20-10-2-1.map",
+      "raw_sha256": "c8d1b2f24788ed6bd1ccf45065b96b4ce82d65f88c72de750e03e2758637bff0",
+      "raw_shape": [
+        63,
+        161
+      ],
+      "raw_free_cells": 5699,
+      "downsampled_shape": [
+        48,
+        48
+      ],
+      "downsampled_free_before_seal": 906,
+      "downsampled_free_after_seal": 906,
+      "output_path": "benchmarks/movingai_warehouse_48x48.map"
+    },
+    {
+      "role": "tuning",
+      "family": "game_outdoor",
+      "description": "Dragon Age: Origins outdoor terrain map (tuning set only)",
+      "raw_filename": "lak303d.map",
+      "raw_sha256": "8f4bc6c57aff59ff9650683bbfc91e0c618e30f96ef72323369cb7a055a33b26",
+      "raw_shape": [
+        194,
+        194
+      ],
+      "raw_free_cells": 14784,
+      "downsampled_shape": [
+        48,
+        48
+      ],
+      "downsampled_free_before_seal": 717,
+      "downsampled_free_after_seal": 376,
+      "output_path": "benchmarks/tuning/tuning_lak303d_48x48.map"
+    },
+    {
+      "role": "tuning",
+      "family": "game_indoor",
+      "description": "Dragon Age II indoor hall map (tuning set only)",
+      "raw_filename": "ht_chantry.map",
+      "raw_sha256": "0aa95f3f8701eea7938b8ed84a38fa17d4eb7fe0a727ecd43edf413f3774ccc0",
+      "raw_shape": [
+        141,
+        162
+      ],
+      "raw_free_cells": 7461,
+      "downsampled_shape": [
+        48,
+        48
+      ],
+      "downsampled_free_before_seal": 629,
+      "downsampled_free_after_seal": 626,
+      "output_path": "benchmarks/tuning/tuning_ht_chantry_48x48.map"
+    },
+    {
+      "role": "tuning",
+      "family": "multi_room",
+      "description": "Multi-room 64x64 grid from Moving AI Lab MAPF benchmark (tuning set only)",
+      "raw_filename": "room-64-64-16.map",
+      "raw_sha256": "983df5c9bf0c59799daa107feb1b2d3ed81c5d32bf4b23d019f06161d0be6092",
+      "raw_shape": [
+        64,
+        64
+      ],
+      "raw_free_cells": 3646,
+      "downsampled_shape": [
+        48,
+        48
+      ],
+      "downsampled_free_before_seal": 1959,
+      "downsampled_free_after_seal": 1224,
+      "output_path": "benchmarks/tuning/tuning_room64_48x48.map"
+    }
+  ]
+}

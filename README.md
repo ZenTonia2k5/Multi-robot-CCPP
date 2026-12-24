@@ -1,124 +1,127 @@
-# Multi-robot CCPP
-DARP, tree cover, local search Description k robots jointly cover an area, minimizing makespan. Two lines of work: partitioning + STC (DARP) and min-max rooted tree cover (MIP + heuristics, within 4× of optimal – RA-L 2023). Recent: LS-MCPP (100 robots on 256×256 grids), TMSTC* (22.4% fewer turns). Minimum requirements Implement DARP + STC and a partitioning baseline (Voronoi or k-means); k = 2–8 robots, ≥ 3 maps; report makespan, total length, workload balance, coverage, turns and runtime. Algorithm analysis Min-max tree cover is NP-hard (reduction from Partition), and the constant-factor approximation idea (Even et al. 2004); a tour around a tree has length ≤ 2 × the tree weight; complexity and convergence conditions of DARP. Extensions (optional) Local search / GA / ALNS to refine the partition; partially reproduce LS-MCPP; heterogeneous robots. Benchmarks Downsampled MovingAI grids; instances shipped with LS-MCPP
+# Multi-robot CCPP (Topic 11 — Group G_02)
 
-## DARP Partitioning Module (Member 1)
+Multi-robot Complete Coverage Path Planning (mCCPP): `k` robots jointly cover a known 2D occupancy grid to minimize makespan. Two main paradigms are implemented and compared: (1) disjoint area partitioning + per-robot Spanning Tree Coverage (`DARP` + `STC` / `TMSTC*` and partitioning baselines), and (2) Min-Max Rooted Tree Cover (exact HiGHS MILP verifier + Even et al. 2004 `4`-approximation).
 
+Team **G_02** (CO5115 — Advanced Algorithms):
+- **Member 1:** Tran Thai Tai (`2353065`) — DARP partitioning, ablation, LS/ALNS/GA & heterogeneous extensions
+- **Member 2:** Ho Cong Thanh (`2353097`) — Hybrid STC, TMSTC* turn reduction, Min-Max Tree Cover proofs & bounds
+- **Member 3:** Luu Ton Thinh (`2353139`) — Voronoi/k-means baselines, real MovingAI map pipeline, metrics, statistical tests & unit tests
+
+Advisors: Assoc. Prof. Le Hong Trang, Ph.D.; Nguyen An Khuong, Ph.D.; Tran Tuan Anh, Ph.D.
+
+## Reproduce Everything
+
+All experiments reported below were executed on **one machine**:
+- OS / CPU: `Windows-11-10.0.26300-SP0`, `Intel64 Family 6 Model 141 Stepping 1, GenuineIntel` (`6` CPUs)
+- Python & libraries: Python `3.12.10`, `numpy 2.5.5`, `scipy 1.18.1`, `matplotlib 3.11.2`, `pillow 13.0.0`, `pytest 9.2.0`
+
+Run from the repository root in order:
+
+```bash
+# 0. Install dependencies (includes pytest)
+pip install -r requirements.txt
+
+# 1. Prepare real downsampled MovingAI reporting + disjoint tuning maps and tuning audit
+python experiments/prepare_movingai_maps.py
+
+# 2. Run the full test suite (all 3 members)
+python -m pytest -v
+
+# 3. Integrated partitioning + STC benchmark (7 maps x k=2..8 x 30 seeds + small MILP bounds)
+python experiments/run_benchmarks.py
+python experiments/plot_results.py
+
+# 4. Member 2 STC / TMSTC* / Min-Max Tree Cover evaluation (30 seeds)
+python experiments/run_coverage_analysis.py
+
+# 5. Member 1 DARP ablation & log-log scaling (k=4, 30 repeats)
+python src/partitioning/darp_ablation.py --out results/darp_ablation --k 4 --repeats 30
+
+# 6. Member 1 refinement extensions (LS / ALNS / GA vs DARP; homogeneous & heterogeneous)
+python experiments/run_extensions.py --seeds 30 --jobs 4 --out results_ext
+python experiments/run_extensions.py --hetero --seeds 30 --jobs 4 --out results_het
+```
+
+## Benchmark Maps & Disjoint Tuning/Reporting Split
+
+### Reporting Maps (7 total)
+- **4 synthetic `24×24` grid layouts** (hand-designed, stored in `.map` format — **not** sourced from MovingAI): `room_24x24`, `warehouse_24x24`, `maze_24x24`, `open_obstacles_24x24`.
+- **3 real downsampled MovingAI Lab maps (`48×48`)** prepared via `load_movingai_map`, `downsample_grid`, `seal_unreachable_pockets`, and `save_movingai_map` in `src/utils/map_loader.py` (full provenance and SHA-256 hashes in `benchmarks/movingai_manifest.json`):
+  - `movingai_berlin_48x48.map` (`Berlin_1_256.map`, raw `256×256`, `city_street`, 1326 reachable free cells after sealing)
+  - `movingai_den312d_48x48.map` (`den312d.map`, raw `81×65`, `game_dungeon`, 953 reachable free cells after sealing)
+  - `movingai_warehouse_48x48.map` (`warehouse-10-20-10-2-1.map`, raw `63×161`, `warehouse`, 906 reachable free cells after sealing)
+- **Source & license:** Nathan Sturtevant Moving AI Lab 2D Grid / MAPF Benchmarks (`https://movingai.com/benchmarks/mapf/mapf-map.zip`, pages `https://movingai.com/benchmarks/grids.html` and `https://movingai.com/benchmarks/mapf.html`). Licensed under **ODC-By 1.0** (`https://opendatacommons.org/licenses/by/1-0/`); Dragon Age maps distributed with BioWare permission for research and testing purposes.
+- **Downsampling parameters:** `target_shape = [48, 48]`, `obstacle_threshold = 0.25`, `seal_unreachable_pockets = true`.
+
+### Disjoint Tuning Set (`benchmarks/tuning/`) & Parameter Provenance
+To avoid tuning on reporting maps, three separate MovingAI maps are reserved strictly for tuning and post-hoc sensitivity checks: `tuning_lak303d_48x48.map` (376 free cells), `tuning_ht_chantry_48x48.map` (626 free cells), and `tuning_room64_48x48.map` (1224 free cells).
+
+- **Selected on tuning set (`results/tables/tuning_table.md`):** `obstacle_threshold = 0.25` (mean raw free `53.65%`, sealed free `32.20%`, pocket loss `28.52%`, 100% 4-connectivity for DARP and `kmeans_connected`), compared against `0.35` (`34.79%` sealed) and `0.50` (`36.49%` sealed).
+- **Honest note on pre-existing algorithm defaults:** It is **unknown** how the original pre-existing defaults (`DARP` `additive+geodesic`, `kmeans_connected` `max_iters=100`, `tmstc_star` `max_swaps=250`) were chosen before this audit. A post-hoc sensitivity audit on the disjoint tuning set shows:
+  - `darp`: `additive+geodesic` `230.0` median makespan (`53.19 ms`) vs `additive+euclidean` `230.0` (`59.34 ms`), `multiplicative+geodesic` `232.0` (`110.34 ms`), `multiplicative+euclidean` `232.0` (`93.65 ms`).
+  - `kmeans_connected`: `max_iters=50/100/200` all yielded `346.0` median makespan (`7.22 ms` at default `100`).
+  - `tmstc_star`: `max_swaps=50/100/250` all yielded `120.0` coarse turns (`4.51 ms` at default `250`).
+
+## Module Ownership
+
+### DARP Partitioning Module (Member 1)
 - `src/partitioning/darp.py`: DARP core partitioning (`darp_partition`, `DARP`, `DARPConfig`) with geodesic/euclidean distance, additive & multiplicative weighting, connectivity repair, and exact load balancing. Auto-detects `0/1` and `0/-1` input grids and always outputs `-1` for obstacles.
 - `src/partitioning/darp_refine.py`: Partition refinement extensions (`ls`, `alns`, `ga`) and heterogeneous robot speeds (`Robot`).
+- `src/partitioning/darp_ablation.py`: Controlled ablations (learning rate schedule, euclidean vs geodesic distance metric on a `48×48` U-shaped obstacle map, and log-log runtime scaling across `16×16` to `128×128`).
 - `src/visualization/darp_visualizer.py`: Exports static dashboard (`darp_dashboard.png`), pipeline stages (`darp_stages.png`), and evolution GIF (`darp_evolution.gif`).
-- `src/visualization/darp_app.py`: Local interactive browser UI (**DARP Studio**) to edit maps, drag robot starts, switch metrics/weighting, and step through DARP phases.
-- `experiments/run_extensions.py`: Extension benchmark across `warehouse`, `rooms`, and `maze` maps (`k = 2..8`, paired Wilcoxon test).
-- `src/partitioning/ablation.py` : Runs three controlled experiments to validate DARP design choices and theoretical complexity:
+- `src/visualization/darp_app.py`: Local interactive browser UI (**DARP Studio**).
+- `experiments/run_extensions.py`: Extension benchmark across `k in {2, 4, 6, 8}`, 30 seeds, budget 600 (homogeneous `results_ext/` and heterogeneous speeds `[1.0, 2.0, 0.5, 1.5]` `results_het/`).
 
-**Ablation 1 (Learning rate schedule):** Compares fixed learning rates (`0.02, 0.05, 0.10, 0.20`) against decaying schedules (`gamma_0 = 0.10, 0.20` with `alpha = 0.95`) in `multiplicative` mode.
-
-**Ablation 2 (Distance metric):** Compares `euclidean` vs `geodesic` (4-connected BFS) distance on a non-convex `48x48` U-shaped obstacle map for both `multiplicative` and `additive` modes.
-
-**Log-log runtime scaling:** Measures median runtime and IQR across grid sizes `16x16`, `32x32`, `64x64`, and `128x128` (`k = 4`) to empirically compare against `O(k * |V|)`.
-
-### Testing DARP Individually
-
-```bash
-# 1. Unit test for DARP (balance, connectivity, start ownership)
-python3 -m pytest tests/test_darp.py -v
-
-# 2. Visualizer CLI (demo map or MovingAI .map)
-python3 src/visualization/darp_visualizer.py --demo --k 4 --out results/darp_demo
-python3 src/visualization/darp_visualizer.py --map benchmarks/room_24x24.map --k 4 --out results/darp_room
-
-# 3. Interactive browser UI (DARP Studio)
-python3 src/visualization/darp_app.py --maps-dir benchmarks
-
-# 4. Extension experiments (LS / ALNS / GA vs DARP)
-python3 experiments/run_extensions.py --quick
-python3 experiments/run_extensions.py --seeds 30 --jobs 4 --out results_ext
-python3 experiments/run_extensions.py --hetero --out results_het
-
-# 5. Run ablation
-python3 src/partitioning/darp_ablation.py --out results/darp_ablation --k 4 --repeats 7
-```
-
-### Demo
-<p align="center">
-  <img width="2988" height="1824" alt="90521" src="https://github.com/user-attachments/assets/5de89a4c-cb2d-4b8f-a049-930f52eae615" />
-  <br />
-  <em><sub>Interactive browser UI (DARP Studio)</sub></em>
-</p>
-<p align="center">
-  <img width="907" alt="DARP Evolution" src="results/darp_demo/darp_evolution.gif" />
-  <br />
-  <em><sub>DARP Evolution</sub></em>
-</p>
-
-## Coverage & Theory Modules (STC, TMSTC*, Min-Max Tree Cover) (Member 2)
-
-- `src/coverage/stc.py`: Linear-time `O(N)` Spanning Tree Coverage (coarse `2x2` Hamiltonian circumnavigation, partial-cell analysis, and fringe domino splicing + bridge tree for `100%` coverage).
-- `src/coverage/turn_reduction.py`: Turn-Minimizing Spanning Tree Coverage (`TMSTC*`) via exact local XOR turn cost, greedy Kruskal, 1-edge-swap local search, and path smoothing.
-- `src/theory/tree_cover_bounds.py`: Polynomial-time `PARTITION` to Min-Max Tree Cover NP-hardness reduction, `<= 2 * W(T)` double-tree walk bound, Even et al. (2004) `4`-approximation, and exact MILP verifier.
-- `experiments/run_coverage_analysis.py`: Automated evaluation for STC, TMSTC*, and Min-Max Tree Cover (outputs to `results/coverage_analysis/`).
+### Coverage & Theory Modules (Member 2)
+- `src/coverage/stc.py`: Linear-time `O(N)` Spanning Tree Coverage (coarse `2×2` Hamiltonian circumnavigation, partial-cell analysis, and fringe domino splicing + bridge tree for `100%` coverage).
+- `src/coverage/turn_reduction.py`: Turn-Minimizing Spanning Tree Coverage (`TMSTC*`) via exact 4-bit local XOR turn cost, greedy Kruskal, 1-edge-swap local search, and path smoothing.
+- `src/theory/tree_cover_bounds.py`: Polynomial-time `PARTITION` to Min-Max Tree Cover NP-hardness reduction, `<= 2 * W(T)` double-tree walk bound, Even et al. (2004) `4`-approximation, and exact HiGHS MILP verifier.
+- `experiments/run_coverage_analysis.py`: Automated evaluation for STC, TMSTC*, and Min-Max Tree Cover (outputs to `results/coverage_analysis/`), marking any method with `<100%` coverage as `Invalid (<100% cov)` and excluding it from makespan/length/turns/balance comparisons and Wilcoxon tests on those metrics.
 - `docs/stc_and_tree_cover_report.md`: Technical report covering STC, TMSTC*, metrics, and algorithm analysis.
 
-### Quick Run
+### Baseline Partitioning, Evaluation, Benchmarks & Tests (Member 3)
+- `src/partitioning/baseline_voronoi.py`: Geodesic Voronoi (`O(H*W)`, provably 4-connected), Euclidean & Manhattan Voronoi, Lloyd k-means with Hungarian 1-to-1 matching (`kmeans`), and connectivity-repaired `kmeans_connected`.
+- `src/utils/map_loader.py` & `benchmarks/*.map`: `.map` parser/writer, `downsample_grid`, `seal_unreachable_pockets`, `sample_robot_starts`.
+- `src/evaluation/metrics.py`: Standard metrics, conflict checker, analytical lower bounds (open-walk & closed-tour), and exact small-instance MILP lower bounds (`compute_mip_lower_bound` via `scipy.optimize.milp`).
+- `src/evaluation/statistical_tests.py`: Descriptive summaries (median + IQR), paired Wilcoxon signed-rank test, Vargha–Delaney $\hat{A}_{12}$ effect sizes, Holm–Bonferroni correction, and Markdown/LaTeX table generators.
+- `src/evaluation/pipeline.py`: Unified end-to-end pipeline integrating DARP, baselines, and STC.
+- `experiments/prepare_movingai_maps.py`, `experiments/run_benchmarks.py`, `experiments/plot_results.py`, `tests/`.
 
-```bash
-python -m pytest -v
-python experiments/run_coverage_analysis.py
-python experiments/run_coverage_analysis.py --quick
-```
+## Lower Bound & Optimality Gap Clarification
 
-## Baseline Partitioning, Evaluation, Benchmarks & Unit Tests (Member 3)
+- The reported **optimality gap** in `summary_table.md` and `per_map_summary_table.md` is computed against an **analytical lower bound** ($\max(\text{area bound}, \text{eccentricity bound})$), **not** the true global optimum $M^*$. Because $LB_{\text{analytical}} \le M^*$, the true gap to $M^*$ is at most the reported gap.
+- Exact **MILP lower bounds** (`scipy.optimize.milp` / HiGHS) are computed **only on small verification instances** ($N \le 80$ free cells: `small_empty_6x6`, `small_pillar_6x6`, `small_corridor_8x8`).
 
-- `src/partitioning/baseline_voronoi.py`: Partitioning baselines — Geodesic (level-ordered multi-source BFS) Voronoi (`O(H * W)`, provably 4-connected with deterministic tie-breaking), Euclidean & Manhattan Voronoi, Lloyd k-means with Hungarian 1-to-1 cluster-to-robot matching (`linear_sum_assignment`), `kmeans_connected` (k-means followed by `repair_partition_connectivity`, which keeps each robot's start-connected component and re-absorbs orphan cells by geodesic expansion, guaranteeing 4-connected regions and 100% coverage), and `verify_partition` connectivity/ownership checks.
-- `src/utils/map_loader.py` & `benchmarks/*.map`: MovingAI `.map` parser/writer, block-occupancy grid downsampler (`downsample_grid`), largest 4-connected component pocket sealer (`seal_unreachable_pockets`), deterministic seeded start sampler (`sample_robot_starts`), and 4 connected 24×24 benchmark maps (`room_24x24`, `warehouse_24x24`, `maze_24x24`, `open_obstacles_24x24`). These maps are hand-designed synthetic layouts stored in the MovingAI `.map` format; they are **not** downsampled maps from the MovingAI repository (`downsample_grid` supports converting real MovingAI maps).
-- `src/evaluation/metrics.py`: Standard multi-robot CCPP metrics (makespan, total path length, coverage %, overlap %, 90°/180° turns, workload balance ratio, CV, Jain's fairness index, vertex & edge-swap conflict checker, runtime, peak memory), valid analytical lower bounds (open-walk & closed-tour), exact small-instance MILP lower bounds (`compute_mip_lower_bound` via `scipy.optimize.milp`), and optimality gaps.
-- `src/evaluation/statistical_tests.py`: Descriptive summaries (median + IQR, mean ± 95% CI), paired Wilcoxon signed-rank test, Mann–Whitney U test, rank-biserial & Vargha–Delaney $\hat{A}_{12}$ effect sizes, Holm–Bonferroni correction, and Markdown/LaTeX table generators.
-- `src/evaluation/pipeline.py`: End-to-end evaluation pipeline integrating Member 1 (`darp_partition`), Member 3 (`voronoi_*`, `kmeans`, `kmeans_connected`), and Member 2 (`stc_cover`, with a turn-aware DFS spanning-tree fallback when STC is absent).
-- `src/visualization/visualizer.py`: Partition heatmaps, trajectory overlays (`plot_partition`, `plot_coverage_paths`), and step-by-step GIF coverage animation (`animate_coverage`).
-- `experiments/run_benchmarks.py` & `experiments/plot_results.py`: Full benchmark runner (`4 maps × k=2..8 × 30 paired runs` + small-instance MILP gap suite) and automated generator for Markdown/LaTeX tables (`results/tables/`) and figures (`results/figures/`).
-- `tests/`: Full unit and integration test suite (`test_voronoi.py`, `test_map_loader.py`, `test_metrics.py`, `test_statistical_tests.py`, `test_visualizer.py`, `test_pipeline.py`, plus contract tests in `test_darp.py` and `test_stc.py`).
+## Integrated Benchmark Summary (`results/tables/summary_table.md`)
 
-### Theoretical Guarantees (Member 3)
-
-- **Geodesic Voronoi Correctness & $O(HW)$ Complexity:** Because shortest paths in an unweighted 4-connected grid graph $G = (V_{\text{free}}, E)$ obey optimal substructure and deterministic lexicographic tie-breaking $(\text{dist}_G(s_i, v), i)$, every prefix of a shortest path from $s_i$ to $v \in V_i$ remains in $V_i$, proving $G[V_i]$ is 4-connected. In contrast, Euclidean Voronoi and unconstrained k-means can cut across walls and create disconnected islands.
-- **Lower Bound Validity & Optimality Gap:** Every valid coverage schedule with $k$ robots over $N$ reachable free cells satisfies:
-  - *Area / Pigeonhole bound:* $M^* \ge \lceil N / k \rceil - 1$ (open walk) and $M^* \ge \text{even\_ceil}(\lceil N / k \rceil)$ when $N > k$ (closed tour on bipartite grids).
-  - *Eccentricity bound:* $M^* \ge \max_{v \in V_{\text{free}}} \min_j \text{dist}_G(s_j, v)$ (open) and $2 \cdot \max_v \min_j \text{dist}_G(s_j, v)$ (closed).
-  - *Small-instance MILP bound ($N \le 80$):* Assignment MILP enforcing both area and per-cell geodesic distance constraints simultaneously yields $LB_{\text{analytical}} \le LB_{\text{MIP}} \le M^*$.
-
-### Running Member 3 Benchmarks, Plots & Tests
-
-```bash
-# Run all unit, contract, and integration tests (all 3 members)
-python -m pytest -v
-
-# Run full 30-seed integrated benchmark (DARP + Voronoi + k-means + connected k-means + STC)
-python experiments/run_benchmarks.py
-
-# Fast smoke benchmark (k=2,4,6, runs=5)
-python experiments/run_benchmarks.py --quick
-
-# Regenerate Markdown/LaTeX tables and figures in results/tables/ and results/figures/
-python experiments/plot_results.py
-```
-
-### Integrated Benchmark Summary (`results/tables/summary_table.md`)
-
-Evaluated over 4 maps × $k \in \{2,\dots,8\}$ × 30 paired seeds (840 runs per method) using Member 2's closed-tour STC (`stc_cover`). A run is **valid** only if coverage is 100%; makespan, total length, turns, balance and gap are reported only for methods whose runs are all valid, because a partition that skips cells trivially has a shorter makespan.
+Evaluated on one machine over **7 maps** (4 synthetic `24×24` + 3 real downsampled MovingAI `48×48`) × $k \in \{2,\dots,8\}$ × 30 paired seeds (**1,470 runs per method**) using closed-tour STC (`stc_cover`). A run is **valid** only if coverage is 100%; methods with runs below 100% coverage are marked `Invalid (<100% cov)` and excluded from makespan, total length, turns, balance, and gap comparisons.
 
 | Method | Valid 100% Cov | Conn. (%) | Cov. (%) | Makespan (Med [IQR]) | Total Len (Med) | Turns (Med) | Balance Ratio | Opt. Gap (%) | Runtime (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `darp` | 840/840 (100.0%) | 100.0 | 100.00 | 96.0 [54.0] | 428.0 | 179.0 | 1.085 | 17.07 | 76.16 |
-| `voronoi_geodesic` | 840/840 (100.0%) | 100.0 | 100.00 | 132.0 [80.0] | 400.0 | 164.5 | 1.548 | 39.02 | 26.89 |
-| `kmeans_connected` | 840/840 (100.0%) | 100.0 | 100.00 | 136.0 [72.0] | 400.0 | 160.0 | 1.589 | 39.66 | 48.57 |
-| `voronoi_euclidean` | 356/840 (42.4%) | 42.4 | 96.55 | Invalid (<100% cov) | -- | -- | -- | -- | 17.57 |
-| `kmeans` | 172/840 (20.5%) | 20.5 | 74.91 | Invalid (<100% cov) | -- | -- | -- | -- | 29.33 |
+| `darp` | 1470/1470 (100.0%) | 100.0 | 100.00 | 174.0 [215.5] | 490.0 | 239.0 | 1.109 | 25.64 | 85.67 |
+| `voronoi_geodesic` | 1470/1470 (100.0%) | 100.0 | 100.00 | 223.0 [356.0] | 464.0 | 220.0 | 1.659 | 45.65 | 23.35 |
+| `kmeans_connected` | 1470/1470 (100.0%) | 100.0 | 100.00 | 222.0 [386.0] | 459.0 | 211.0 | 1.783 | 49.51 | 46.57 |
+| `voronoi_euclidean` | 403/1470 (27.4%) | 27.4 | 92.15 | Invalid (<100% cov) | -- | -- | -- | -- | 17.70 |
+| `kmeans` | 210/1470 (14.3%) | 14.3 | 69.41 | Invalid (<100% cov) | -- | -- | -- | -- | 30.50 |
 
-Paired Wilcoxon signed-rank tests (Holm–Bonferroni adjusted, full table in `results/tables/wilcoxon_table.md`) show that `darp + stc` significantly outperforms `voronoi_geodesic + stc` on makespan (`96.0` vs `132.0`, adj. $p = 9.07 \times 10^{-136}$, $\hat{A}_{12} = 0.294$), workload balance (`1.09` vs `1.55`, adj. $p = 6.94 \times 10^{-138}$), and optimality gap (`17.07%` vs `39.02%`, adj. $p = 1.41 \times 10^{-135}$). The same holds against `kmeans_connected` (makespan `96.0` vs `136.0`, adj. $p = 3.25 \times 10^{-120}$). `voronoi_geodesic` and `kmeans_connected` are statistically indistinguishable on makespan (adj. $p = 0.81$). DARP's trade-off is a slightly longer total path (`428` vs `400`, about 7%). Unrepaired `voronoi_euclidean` (42.4% connected) and `kmeans` (20.5% connected, 74.91% coverage) fragment behind obstacles, so their makespans are not comparable.
+Paired Wilcoxon signed-rank tests (Holm–Bonferroni adjusted, `results/tables/wilcoxon_table.md`):
+- `darp` vs `voronoi_geodesic`: makespan `174.00` vs `223.00` (adj. $p = 7.221 \times 10^{-236}$, $\hat{A}_{12} = 0.375$), balance `1.11` vs `1.66` (adj. $p = 3.106 \times 10^{-240}$, $\hat{A}_{12} = 0.077$), gap `25.64%` vs `45.65%` (adj. $p = 1.029 \times 10^{-237}$, $\hat{A}_{12} = 0.169$). Trade-off: longer total length `490.00` vs `464.00` (adj. $p = 3.974 \times 10^{-215}$, $\hat{A}_{12} = 0.580$).
+- `darp` vs `kmeans_connected`: makespan `174.00` vs `222.00` (adj. $p = 1.803 \times 10^{-221}$, $\hat{A}_{12} = 0.368$), balance `1.11` vs `1.78` (adj. $p = 4.113 \times 10^{-233}$, $\hat{A}_{12} = 0.118$), gap `25.64%` vs `49.51%` (adj. $p = 3.916 \times 10^{-224}$, $\hat{A}_{12} = 0.189$).
+- **Updated finding vs. earlier 4-map run:** `voronoi_geodesic` and `kmeans_connected` are **no longer statistically indistinguishable** on the 7-map benchmark: makespan `223.00` vs `222.00` (adj. $p = 2.567 \times 10^{-12}$, $\hat{A}_{12} = 0.485$), balance `1.66` vs `1.78` (adj. $p = 7.589 \times 10^{-18}$), gap `45.65%` vs `49.51%` (adj. $p = 0.0001763$).
+- Coverage vs unrepaired baselines: `darp` vs `voronoi_euclidean` (`100.00%` vs `96.00%` median, adj. $p = 1.967 \times 10^{-175}$, $\hat{A}_{12} = 0.863$); `darp` vs `kmeans` (`100.00%` vs `69.63%` median, adj. $p = 8.029 \times 10^{-207}$, $\hat{A}_{12} = 0.929$).
+
+### Small-Instance MILP Bounds (`results/tables/small_mip_gap_table.md`)
+On `small_corridor_8x8` (Analytical LB `20.60`, MILP LB `20.67`), `darp` achieves mean makespan `27.80` (gap `26.24%`), `kmeans_connected` `29.40` (`29.12%`), and `voronoi_geodesic` `32.00` (`34.71%`). On `small_empty_6x6` (LB `13.40`), `kmeans_connected` achieves `16.53` (`18.67%`) vs `darp` `17.27` (`22.41%`) and `voronoi_geodesic` `20.40` (`33.26%`). On `small_pillar_6x6` (LB `12.47`), `darp` achieves `14.67` (`14.76%`) vs `kmeans_connected` `15.27` (`17.18%`) and `voronoi_geodesic` `16.13` (`21.96%`).
+
+### DARP Refinement Extensions (`results_ext/` and `results_het/`)
+Evaluated with `k in {2, 4, 6, 8}`, 30 seeds, 1,440 runs per suite, `budget = 600`:
+- **Homogeneous (`results_ext/`):** `darp` (border `91.5`, maxdev `0.25%`, `0.03 s`), `ls` (border `91.0`, maxdev `1.27%`, `0.97 s`, vs darp `225/135/0`, $p = 1.1 \times 10^{-38}$), `alns` (border `80.5`, maxdev `1.27%`, `1.45 s`, vs darp `234/126/0`, $p = 3.7 \times 10^{-40}$), `ga` (border `91.5`, maxdev `0.25%`, `1.64 s`, vs darp `46/308/6`, $p = 7.3 \times 10^{-7}$).
+- **Heterogeneous speeds `[1.0, 2.0, 0.5, 1.5]` (`results_het/`):** `darp` (border `91.5`, maxdev `0.17%`, `0.04 s`), `ls` (border `97.5`, maxdev `2.21%`, `1.18 s`, vs darp `302/58/0`, $p = 2.8 \times 10^{-51}$), `alns` (border `97.5`, maxdev `1.98%`, `1.69 s`, vs darp `298/62/0`, $p = 1.3 \times 10^{-50}$), `ga` (border `92.0`, maxdev `0.76%`, `1.86 s`, vs darp `192/63/105`, $p = 4.5 \times 10^{-14}$).
 
 <p align="center">
   <img src="results/figures/partition_comparison_demo.png" alt="Partition & Coverage Demo" />
   <br />
-  <em><sub>4-robot partition & STC coverage comparison on maze_24x24</sub></em>
+  <em><sub>4-robot partition & STC coverage comparison</sub></em>
 </p>
 <p align="center">
   <img src="results/figures/makespan_vs_k.png" alt="Makespan vs Lower Bound" />
@@ -128,11 +131,10 @@ Paired Wilcoxon signed-rank tests (Holm–Bonferroni adjusted, full table in `re
 <p align="center">
   <img src="results/figures/optimality_gap_vs_k.png" alt="Optimality Gap vs k" />
   <br />
-  <em><sub>Optimality gap (%) vs. number of robots k = 2..8</sub></em>
+  <em><sub>Optimality gap (%) vs. analytical lower bound across k = 2..8</sub></em>
 </p>
 <p align="center">
   <img src="results/figures/runtime_scaling_loglog.png" alt="Log-log Scaling" width="520" />
   <br />
-  <em><sub>Log-log runtime scaling confirming O(N) complexity (slopes: Geodesic Voronoi = 1.01, Connected k-means = 0.95)</sub></em>
+  <em><sub>Log-log runtime scaling</sub></em>
 </p>
-

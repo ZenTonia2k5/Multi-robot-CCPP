@@ -1,16 +1,16 @@
 | Metric | Comparison | Test | Median A | Median B | Statistic | p-value | Adj. p | Sig (0.05) | A12 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | :---: | ---: |
-| makespan | darp vs voronoi_geodesic | Wilcoxon signed-rank | 96.00 | 132.00 | 714.00 | 6.973e-137 | 9.065e-136 | Yes | 0.294 |
-| total_length | darp vs voronoi_geodesic | Wilcoxon signed-rank | 428.00 | 400.00 | 12161.50 | 8.833e-116 | 6.183e-115 | Yes | 0.658 |
-| workload_balance_ratio | darp vs voronoi_geodesic | Wilcoxon signed-rank | 1.09 | 1.55 | 50.00 | 4.954e-139 | 6.935e-138 | Yes | 0.060 |
-| optimality_gap_pct | darp vs voronoi_geodesic | Wilcoxon signed-rank | 17.07 | 39.02 | 839.50 | 1.176e-136 | 1.411e-135 | Yes | 0.141 |
-| makespan | darp vs kmeans_connected | Wilcoxon signed-rank | 96.00 | 136.00 | 9071.00 | 4.059e-121 | 3.247e-120 | Yes | 0.296 |
-| total_length | darp vs kmeans_connected | Wilcoxon signed-rank | 428.00 | 400.00 | 4244.00 | 2.32e-128 | 2.32e-127 | Yes | 0.687 |
-| workload_balance_ratio | darp vs kmeans_connected | Wilcoxon signed-rank | 1.09 | 1.59 | 1810.50 | 8.136e-133 | 8.95e-132 | Yes | 0.139 |
-| optimality_gap_pct | darp vs kmeans_connected | Wilcoxon signed-rank | 17.07 | 39.66 | 8654.50 | 1.015e-121 | 9.138e-121 | Yes | 0.207 |
-| makespan | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 132.00 | 136.00 | 165875.00 | 0.8117 | 0.8117 | No | 0.492 |
-| total_length | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 400.00 | 400.00 | 76168.00 | 3.505e-34 | 1.402e-33 | Yes | 0.546 |
-| workload_balance_ratio | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 1.55 | 1.59 | 153791.00 | 0.003523 | 0.01057 | Yes | 0.473 |
-| optimality_gap_pct | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 39.02 | 39.66 | 159209.50 | 0.2208 | 0.4417 | No | 0.486 |
-| coverage_pct | darp vs voronoi_euclidean | Wilcoxon signed-rank | 100.00 | 99.52 | 0.00 | 5.109e-81 | 2.554e-80 | Yes | 0.788 |
-| coverage_pct | darp vs kmeans | Wilcoxon signed-rank | 100.00 | 75.00 | 0.00 | 4.72e-111 | 2.832e-110 | Yes | 0.898 |
+| makespan | darp vs voronoi_geodesic | Wilcoxon signed-rank | 174.00 | 223.00 | 4234.50 | 6.017e-237 | 7.221e-236 | Yes | 0.375 |
+| total_length | darp vs voronoi_geodesic | Wilcoxon signed-rank | 490.00 | 464.00 | 21122.50 | 5.677e-216 | 3.974e-215 | Yes | 0.580 |
+| workload_balance_ratio | darp vs voronoi_geodesic | Wilcoxon signed-rank | 1.11 | 1.66 | 510.00 | 2.219e-241 | 3.106e-240 | Yes | 0.077 |
+| optimality_gap_pct | darp vs voronoi_geodesic | Wilcoxon signed-rank | 25.64 | 45.65 | 2095.50 | 7.919e-239 | 1.029e-237 | Yes | 0.169 |
+| makespan | darp vs kmeans_connected | Wilcoxon signed-rank | 174.00 | 222.00 | 17553.00 | 2.254e-222 | 1.803e-221 | Yes | 0.368 |
+| total_length | darp vs kmeans_connected | Wilcoxon signed-rank | 490.00 | 459.00 | 6186.00 | 4.516e-230 | 4.516e-229 | Yes | 0.593 |
+| workload_balance_ratio | darp vs kmeans_connected | Wilcoxon signed-rank | 1.11 | 1.78 | 4751.50 | 3.739e-234 | 4.113e-233 | Yes | 0.118 |
+| optimality_gap_pct | darp vs kmeans_connected | Wilcoxon signed-rank | 25.64 | 49.51 | 14432.50 | 4.351e-225 | 3.916e-224 | Yes | 0.189 |
+| makespan | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 223.00 | 222.00 | 408588.00 | 1.284e-12 | 2.567e-12 | Yes | 0.485 |
+| total_length | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 464.00 | 459.00 | 223437.50 | 3.598e-58 | 1.439e-57 | Yes | 0.526 |
+| workload_balance_ratio | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 1.66 | 1.78 | 393177.00 | 2.53e-18 | 7.589e-18 | Yes | 0.444 |
+| optimality_gap_pct | voronoi_geodesic vs kmeans_connected | Wilcoxon signed-rank | 45.65 | 49.51 | 461541.50 | 0.0001763 | 0.0001763 | Yes | 0.459 |
+| coverage_pct | darp vs voronoi_euclidean | Wilcoxon signed-rank | 100.00 | 96.00 | 0.00 | 3.934e-176 | 1.967e-175 | Yes | 0.863 |
+| coverage_pct | darp vs kmeans | Wilcoxon signed-rank | 100.00 | 69.63 | 0.00 | 1.338e-207 | 8.029e-207 | Yes | 0.929 |

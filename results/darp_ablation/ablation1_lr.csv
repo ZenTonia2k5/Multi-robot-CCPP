@@ -1,7 +1,7 @@
-config,lr_init,lr_decay,iterations,max_diff_darp,max_diff_final,spread_final,oscillations,connected,runtime_ms
-fixed_0.02,0.02,1.0,181,4,0,0,1,True,31.44
-fixed_0.05,0.05,1.0,73,4,0,0,2,True,16.53
-fixed_0.10,0.1,1.0,36,4,0,0,1,True,11.2
-fixed_0.20,0.2,1.0,19,4,0,0,0,True,9.35
-decay_0.10_a0.95,0.1,0.95,200,14,0,0,0,True,29.0
-decay_0.20_a0.95,0.2,0.95,39,4,0,0,1,True,11.43
+config,lr_init,lr_decay,iterations,max_diff_darp,max_diff_final,spread_final,oscillations,connected,runtime_ms,runtime_ms_iqr
+fixed_0.02,0.02,1.0,181,4,0,0,4,True,36.95,9.52
+fixed_0.05,0.05,1.0,73,4,0,0,2,True,19.57,1.69
+fixed_0.10,0.1,1.0,36,4,0,0,1,True,15.02,1.38
+fixed_0.20,0.2,1.0,19,4,0,0,0,True,16.01,2.43
+decay_0.10_a0.95,0.1,0.95,200,14,0,0,0,True,50.41,30.38
+decay_0.20_a0.95,0.2,0.95,39,4,0,0,1,True,21.28,3.5

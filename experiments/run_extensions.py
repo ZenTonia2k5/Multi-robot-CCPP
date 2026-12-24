@@ -7,12 +7,15 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import platform
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import matplotlib
 import numpy as np
+import scipy
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -66,7 +69,10 @@ def main():
             {
                 "python": platform.python_version(),
                 "numpy": np.__version__,
+                "scipy": scipy.__version__,
+                "matplotlib": matplotlib.__version__,
                 "cpu": platform.processor(),
+                "cpu_count": os.cpu_count(),
                 "os": platform.platform(),
                 **vars(a),
             },
@@ -89,8 +95,6 @@ def main():
             f"{(d < -1e-9).sum()}/{(np.abs(d) <= 1e-9).sum()}/{(d > 1e-9).sum()}, p={p:.1e}"
         )
     try:
-        import matplotlib
-
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
 

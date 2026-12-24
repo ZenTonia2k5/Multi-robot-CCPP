@@ -53,6 +53,7 @@ def test_run_coverage_analysis_smoke(tmp_path: Path) -> None:
     assert payload["theory_verification"]["all_tours_within_2x_tree"] is True
     assert "darp|tmstc_star" in payload["overall_by_partitioner_planner"]
     assert "voronoi_geodesic|tmstc_star" in payload["overall_by_partitioner_planner"]
+    assert "kmeans_connected|tmstc_star" in payload["overall_by_partitioner_planner"]
 
     with (out_dir / "stc_runs.csv").open("r", encoding="utf-8") as fh:
         csv_rows = list(csv.DictReader(fh))
@@ -61,6 +62,7 @@ def test_run_coverage_analysis_smoke(tmp_path: Path) -> None:
     assert {
         "darp",
         "voronoi_geodesic",
+        "kmeans_connected",
         "voronoi_euclidean",
         "kmeans",
         "rooted_tree_cover",
@@ -68,6 +70,7 @@ def test_run_coverage_analysis_smoke(tmp_path: Path) -> None:
     required_cols = {
         "partition_4_connected",
         "all_starts_owned",
+        "is_valid_full_coverage",
         "partition_runtime_sec",
         "stc_runtime_sec",
         "workload_std_dev",
@@ -82,9 +85,16 @@ def test_run_coverage_analysis_smoke(tmp_path: Path) -> None:
         assert float(row["runtime_sec"]) == pytest.approx(
             float(row["partition_runtime_sec"]) + float(row["stc_runtime_sec"])
         )
-        if row["partitioner"] in ("darp", "voronoi_geodesic"):
+        if row["partitioner"] in ("darp", "voronoi_geodesic", "kmeans_connected"):
             assert row["partition_4_connected"] == "True"
             assert float(row["coverage_pct"]) == pytest.approx(100.0)
+
+    comp_md_smoke = (out_dir / "tables" / "stc_partitioner_comparison.md").read_text(encoding="utf-8")
+    assert "Invalid (<100% cov)" in comp_md_smoke
+    invalid_metrics = {"makespan", "total_length", "workload_balance_ratio", "total_turns"}
+    for w in payload["wilcoxon_tests"]:
+        if "voronoi_euclidean" in w["method_b"] or "kmeans+" in w["method_b"]:
+            assert w["metric"] not in invalid_metrics
 
 
 def test_saved_coverage_analysis_results_consistency() -> None:
@@ -97,9 +107,20 @@ def test_saved_coverage_analysis_results_consistency() -> None:
     with runs_csv.open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
 
-    assert len(rows) == 17640
+    summary = json.loads(summary_json.read_text(encoding="utf-8"))
+    n_maps = len(summary["maps"])
+    n_k = len(summary["environment"]["k_values"])
+    n_runs = int(summary["environment"]["runs_per_instance"])
+    n_parts = len(summary["partitioners"])
+    expected_pairs = n_parts * 5 + 1
+    expected_rows = n_maps * n_k * n_runs * expected_pairs
+
+    assert n_maps >= 7
+    assert n_parts == 5
+    assert "kmeans_connected" in summary["partitioners"]
+    assert len(rows) == expected_rows
     pairs = {(row["partitioner"], row["planner"]) for row in rows}
-    assert len(pairs) == 21
+    assert len(pairs) == expected_pairs
 
     numeric_cols = [
         "makespan",
@@ -137,13 +158,14 @@ def test_saved_coverage_analysis_results_consistency() -> None:
             abs=1e-6,
         )
 
-    summary = json.loads(summary_json.read_text(encoding="utf-8"))
-    assert len(summary["wilcoxon_tests"]) == 27
+    invalid_metrics = {"makespan", "total_length", "workload_balance_ratio", "total_turns"}
+    for w in summary["wilcoxon_tests"]:
+        if "voronoi_euclidean" in w["method_b"] or "kmeans+" in w["method_b"]:
+            assert w["metric"] not in invalid_metrics
+
     scaling = summary["runtime_scaling"]
-    assert 0.5 < float(scaling["stc_loglog_slope"]) < 1.5
-    assert 0.5 < float(scaling["tmstc_star_loglog_slope"]) < 1.5
-    assert float(scaling["stc_loglog_slope"]) == pytest.approx(0.95, abs=0.01)
-    assert float(scaling["tmstc_star_loglog_slope"]) == pytest.approx(1.03, abs=0.01)
+    assert 0.7 < float(scaling["stc_loglog_slope"]) < 1.35
+    assert 0.7 < float(scaling["tmstc_star_loglog_slope"]) < 1.35
 
     theory = summary["theory_verification"]
     assert theory["all_partition_iff_verified"] is True
@@ -176,14 +198,17 @@ def test_saved_coverage_analysis_results_consistency() -> None:
         ][1:]
         assert len(md_rows) == len(tex_rows)
         if stem == "stc_wilcoxon_tests":
-            assert len(md_rows) == 27
+            assert len(md_rows) == len(summary["wilcoxon_tests"])
 
     overall_pp = summary["overall_by_partitioner_planner"]
     comp_md = (tables_dir / "stc_partitioner_comparison.md").read_text(encoding="utf-8")
     comp_tex = (tables_dir / "stc_partitioner_comparison.tex").read_text(encoding="utf-8")
+    assert "Invalid (<100% cov)" in comp_md
+    assert "Invalid" in comp_tex
     for key in (
         "darp|tmstc_star",
         "voronoi_geodesic|tmstc_star",
+        "kmeans_connected|tmstc_star",
         "rooted_tree_cover|even_tree_cover",
     ):
         st = overall_pp[key]

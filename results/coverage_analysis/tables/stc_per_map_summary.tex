@@ -1,26 +1,48 @@
-\begin{tabular}{llrrrrrr}
+\begin{tabular}{llrrrrrrr}
 \hline
-Map & Partitioner & 4-Conn (\%) & Cov. (\%) & Makespan (Med [IQR]) & Balance & Turns & Time (ms) \\
+Map & Partitioner & Valid (\%) & 4-Conn (\%) & Cov. (\%) & Makespan (Med [IQR]) & Balance & Turns & Time (ms) \\
 \hline
-maze\_24x24 & darp & 100.0 & 100.00 & 88.0 [57.5] & 1.101 & 132.0 & 29.62 \\
-maze\_24x24 & voronoi\_geodesic & 100.0 & 100.00 & 119.0 [67.5] & 1.517 & 114.0 & 17.62 \\
-maze\_24x24 & voronoi\_euclidean & 27.6 & 92.65 & 126.0 [75.5] & 1.672 & 115.0 & 16.60 \\
-maze\_24x24 & kmeans & 19.0 & 70.34 & 88.0 [69.5] & 1.741 & 77.5 & 15.25 \\
-maze\_24x24 & rooted\_tree\_cover & 100.0 & 100.00 & 196.0 [150.0] & 1.397 & 389.0 & 27.96 \\
-open\_obstacles\_24x24 & darp & 100.0 & 100.00 & 102.0 [70.0] & 1.057 & 220.0 & 32.65 \\
-open\_obstacles\_24x24 & voronoi\_geodesic & 100.0 & 100.00 & 152.0 [79.5] & 1.581 & 200.5 & 23.24 \\
-open\_obstacles\_24x24 & voronoi\_euclidean & 80.5 & 99.90 & 156.0 [91.5] & 1.610 & 211.0 & 22.53 \\
-open\_obstacles\_24x24 & kmeans & 30.5 & 78.27 & 106.0 [88.0] & 1.409 & 154.0 & 21.78 \\
-open\_obstacles\_24x24 & rooted\_tree\_cover & 100.0 & 100.00 & 248.0 [166.0] & 1.354 & 204.5 & 42.16 \\
-room\_24x24 & darp & 100.0 & 100.00 & 106.0 [59.0] & 1.098 & 185.0 & 30.58 \\
-room\_24x24 & voronoi\_geodesic & 100.0 & 100.00 & 137.0 [76.0] & 1.574 & 155.0 & 21.00 \\
-room\_24x24 & voronoi\_euclidean & 4.8 & 94.54 & 146.0 [75.0] & 1.626 & 155.0 & 19.96 \\
-room\_24x24 & kmeans & 5.7 & 74.17 & 102.0 [70.0] & 1.516 & 108.0 & 18.04 \\
-room\_24x24 & rooted\_tree\_cover & 100.0 & 100.00 & 214.0 [166.0] & 1.314 & 329.0 & 35.32 \\
-warehouse\_24x24 & darp & 100.0 & 100.00 & 90.0 [50.0] & 1.099 & 167.5 & 26.98 \\
-warehouse\_24x24 & voronoi\_geodesic & 100.0 & 100.00 & 116.0 [61.5] & 1.519 & 159.0 & 17.41 \\
-warehouse\_24x24 & voronoi\_euclidean & 56.7 & 99.12 & 119.0 [64.0] & 1.581 & 164.0 & 16.66 \\
-warehouse\_24x24 & kmeans & 26.7 & 76.85 & 87.0 [65.5] & 1.516 & 126.0 & 15.32 \\
-warehouse\_24x24 & rooted\_tree\_cover & 100.0 & 100.00 & 191.0 [110.0] & 1.333 & 263.0 & 28.67 \\
+maze\_24x24 & darp & 100.0 & 100.0 & 100.00 & 88.0 [57.5] & 1.101 & 132.0 & 24.45 \\
+maze\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 119.0 [67.5] & 1.517 & 114.0 & 15.42 \\
+maze\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 143.0 [74.0] & 1.739 & 102.0 & 17.83 \\
+maze\_24x24 & voronoi\_euclidean & 27.6 & 27.6 & 92.65 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 14.41 \\
+maze\_24x24 & kmeans & 19.0 & 19.0 & 70.34 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 13.04 \\
+maze\_24x24 & rooted\_tree\_cover & 100.0 & 100.0 & 100.00 & 196.0 [150.0] & 1.397 & 389.0 & 29.55 \\
+movingai\_berlin\_48x48 & darp & 100.0 & 100.0 & 100.00 & 411.0 [274.5] & 1.143 & 912.5 & 124.42 \\
+movingai\_berlin\_48x48 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 695.0 [312.5] & 1.881 & 877.5 & 60.10 \\
+movingai\_berlin\_48x48 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 713.0 [322.0] & 2.000 & 868.0 & 67.68 \\
+movingai\_berlin\_48x48 & voronoi\_euclidean & 0.5 & 0.5 & 86.36 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 51.59 \\
+movingai\_berlin\_48x48 & kmeans & 0.0 & 0.0 & 62.02 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 42.23 \\
+movingai\_berlin\_48x48 & rooted\_tree\_cover & 100.0 & 100.0 & 100.00 & 755.0 [618.5] & 1.352 & 1137.5 & 150.48 \\
+movingai\_den312d\_48x48 & darp & 100.0 & 100.0 & 100.00 & 293.0 [156.0] & 1.150 & 555.0 & 89.08 \\
+movingai\_den312d\_48x48 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 464.0 [252.5] & 2.047 & 523.0 & 41.06 \\
+movingai\_den312d\_48x48 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 482.0 [259.5] & 2.283 & 516.0 & 46.83 \\
+movingai\_den312d\_48x48 & voronoi\_euclidean & 0.5 & 0.5 & 79.95 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 32.82 \\
+movingai\_den312d\_48x48 & kmeans & 4.3 & 4.3 & 57.18 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 27.47 \\
+movingai\_den312d\_48x48 & rooted\_tree\_cover & 100.0 & 100.0 & 100.00 & 592.0 [320.0] & 1.329 & 773.0 & 98.31 \\
+movingai\_warehouse\_48x48 & darp & 100.0 & 100.0 & 100.00 & 300.0 [200.5] & 1.178 & 289.5 & 51.76 \\
+movingai\_warehouse\_48x48 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 465.0 [212.0] & 1.691 & 249.0 & 38.98 \\
+movingai\_warehouse\_48x48 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 499.0 [207.5] & 1.929 & 231.5 & 43.97 \\
+movingai\_warehouse\_48x48 & voronoi\_euclidean & 21.4 & 21.4 & 92.56 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 35.88 \\
+movingai\_warehouse\_48x48 & kmeans & 13.8 & 13.8 & 67.05 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 29.51 \\
+movingai\_warehouse\_48x48 & rooted\_tree\_cover & 100.0 & 100.0 & 100.00 & 516.0 [421.0] & 1.326 & 145.0 & 91.32 \\
+open\_obstacles\_24x24 & darp & 100.0 & 100.0 & 100.00 & 102.0 [70.0] & 1.057 & 220.0 & 26.11 \\
+open\_obstacles\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 152.0 [79.5] & 1.581 & 200.5 & 19.06 \\
+open\_obstacles\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 151.0 [94.0] & 1.507 & 189.0 & 22.19 \\
+open\_obstacles\_24x24 & voronoi\_euclidean & 80.5 & 80.5 & 99.90 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 18.53 \\
+open\_obstacles\_24x24 & kmeans & 30.5 & 30.5 & 78.27 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 17.15 \\
+open\_obstacles\_24x24 & rooted\_tree\_cover & 100.0 & 100.0 & 100.00 & 248.0 [166.0] & 1.354 & 204.5 & 41.84 \\
+room\_24x24 & darp & 100.0 & 100.0 & 100.00 & 106.0 [59.0] & 1.098 & 185.0 & 24.53 \\
+room\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 137.0 [76.0] & 1.574 & 155.0 & 17.23 \\
+room\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 148.0 [101.0] & 1.583 & 144.5 & 20.09 \\
+room\_24x24 & voronoi\_euclidean & 4.8 & 4.8 & 94.54 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 16.52 \\
+room\_24x24 & kmeans & 5.7 & 5.7 & 74.17 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 14.98 \\
+room\_24x24 & rooted\_tree\_cover & 100.0 & 100.0 & 100.00 & 214.0 [166.0] & 1.314 & 329.0 & 34.77 \\
+warehouse\_24x24 & darp & 100.0 & 100.0 & 100.00 & 90.0 [50.0] & 1.099 & 167.5 & 21.21 \\
+warehouse\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 116.0 [61.5] & 1.519 & 159.0 & 14.21 \\
+warehouse\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 129.0 [76.0] & 1.569 & 154.5 & 16.43 \\
+warehouse\_24x24 & voronoi\_euclidean & 56.7 & 56.7 & 99.12 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 13.79 \\
+warehouse\_24x24 & kmeans & 26.7 & 26.7 & 76.85 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 12.38 \\
+warehouse\_24x24 & rooted\_tree\_cover & 100.0 & 100.0 & 100.00 & 191.0 [110.0] & 1.333 & 263.0 & 28.63 \\
 \hline
 \end{tabular}

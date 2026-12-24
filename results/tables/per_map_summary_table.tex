@@ -1,0 +1,41 @@
+\begin{tabular}{llrrrrrrr}
+\hline
+Map & Method & Valid (\%) & Conn. (\%) & Cov. (\%) & Makespan (Med [IQR]) & Balance & Gap (\%) & Time (ms) \\
+\hline
+maze\_24x24 & darp & 100.0 & 100.0 & 100.00 & 88.0 [57.5] & 1.099 & 19.44 & 73.94 \\
+maze\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 119.0 [67.5] & 1.517 & 38.92 & 18.79 \\
+maze\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 143.0 [74.0] & 1.739 & 45.90 & 36.44 \\
+maze\_24x24 & voronoi\_euclidean & 27.6 & 27.6 & 92.65 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 14.31 \\
+maze\_24x24 & kmeans & 19.0 & 19.0 & 70.34 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 23.01 \\
+movingai\_berlin\_48x48 & darp & 100.0 & 100.0 & 100.00 & 411.0 [274.5] & 1.142 & 32.62 & 599.16 \\
+movingai\_berlin\_48x48 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 695.0 [312.5] & 1.880 & 57.49 & 73.10 \\
+movingai\_berlin\_48x48 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 714.0 [322.0] & 2.000 & 60.10 & 130.49 \\
+movingai\_berlin\_48x48 & voronoi\_euclidean & 0.5 & 0.5 & 86.36 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 57.47 \\
+movingai\_berlin\_48x48 & kmeans & 0.0 & 0.0 & 62.02 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 78.71 \\
+movingai\_den312d\_48x48 & darp & 100.0 & 100.0 & 100.00 & 293.0 [156.0] & 1.152 & 28.46 & 347.41 \\
+movingai\_den312d\_48x48 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 464.0 [252.5] & 2.051 & 54.93 & 48.53 \\
+movingai\_den312d\_48x48 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 482.0 [261.0] & 2.279 & 59.33 & 88.73 \\
+movingai\_den312d\_48x48 & voronoi\_euclidean & 0.5 & 0.5 & 79.95 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 34.34 \\
+movingai\_den312d\_48x48 & kmeans & 4.3 & 4.3 & 57.18 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 51.24 \\
+movingai\_warehouse\_48x48 & darp & 100.0 & 100.0 & 100.00 & 300.0 [200.5] & 1.178 & 38.69 & 114.47 \\
+movingai\_warehouse\_48x48 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 465.0 [212.0] & 1.691 & 55.99 & 49.88 \\
+movingai\_warehouse\_48x48 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 499.0 [207.5] & 1.929 & 61.23 & 87.17 \\
+movingai\_warehouse\_48x48 & voronoi\_euclidean & 21.4 & 21.4 & 92.56 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 37.20 \\
+movingai\_warehouse\_48x48 & kmeans & 13.8 & 13.8 & 67.05 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 51.67 \\
+open\_obstacles\_24x24 & darp & 100.0 & 100.0 & 100.00 & 103.0 [70.0] & 1.057 & 11.90 & 68.83 \\
+open\_obstacles\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 152.0 [79.5] & 1.581 & 39.34 & 21.81 \\
+open\_obstacles\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 151.0 [94.0] & 1.507 & 34.88 & 42.47 \\
+open\_obstacles\_24x24 & voronoi\_euclidean & 80.5 & 80.5 & 99.90 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 16.09 \\
+open\_obstacles\_24x24 & kmeans & 30.5 & 30.5 & 78.27 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 27.21 \\
+room\_24x24 & darp & 100.0 & 100.0 & 100.00 & 106.0 [59.5] & 1.098 & 19.35 & 64.89 \\
+room\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 137.0 [76.0] & 1.574 & 39.49 & 19.12 \\
+room\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 148.0 [101.0] & 1.583 & 39.61 & 36.70 \\
+room\_24x24 & voronoi\_euclidean & 4.8 & 4.8 & 94.54 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 15.59 \\
+room\_24x24 & kmeans & 5.7 & 5.7 & 74.17 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 24.48 \\
+warehouse\_24x24 & darp & 100.0 & 100.0 & 100.00 & 90.0 [50.0] & 1.100 & 19.20 & 63.76 \\
+warehouse\_24x24 & voronoi\_geodesic & 100.0 & 100.0 & 100.00 & 116.0 [61.5] & 1.519 & 38.18 & 17.54 \\
+warehouse\_24x24 & kmeans\_connected & 100.0 & 100.0 & 100.00 & 129.0 [76.0] & 1.569 & 37.14 & 33.82 \\
+warehouse\_24x24 & voronoi\_euclidean & 56.7 & 56.7 & 99.12 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 13.30 \\
+warehouse\_24x24 & kmeans & 26.7 & 26.7 & 76.85 & \multicolumn{3}{c}{Invalid ($<$100\% cov)} & 22.53 \\
+\hline
+\end{tabular}

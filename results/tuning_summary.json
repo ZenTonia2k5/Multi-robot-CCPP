@@ -1,0 +1,169 @@
+{
+  "environment": {
+    "python_version": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "cpu_count": 6,
+    "numpy_version": "2.5.5",
+    "scipy_version": "1.18.1",
+    "matplotlib_version": "3.11.2"
+  },
+  "split": {
+    "tuning_maps_dir": "benchmarks/tuning",
+    "tuning_maps": [
+      "tuning_lak303d_48x48",
+      "tuning_ht_chantry_48x48",
+      "tuning_room64_48x48"
+    ],
+    "tuning_seeds": "7 + run_idx + 100 * k (k in {2,4,8}, run_idx in 0..4; all seeds < 900)",
+    "reporting_maps_dir": "benchmarks",
+    "reporting_maps": [
+      "maze_24x24",
+      "open_obstacles_24x24",
+      "room_24x24",
+      "warehouse_24x24",
+      "movingai_berlin_48x48",
+      "movingai_den312d_48x48",
+      "movingai_warehouse_48x48"
+    ],
+    "reporting_seeds": "42 + run_idx + 1000 * k (k in 2..8, run_idx in 0..29; all seeds >= 2042)",
+    "extensions_split": "Procedural 40x60 maps; tuning seeds < 100 vs reporting seeds 1000..1029",
+    "ablation_map": "Synthetic 48x48 non-convex U-shaped obstacle map in src/partitioning/darp_ablation.py"
+  },
+  "historical_note": "Pre-existing algorithm defaults (DARPConfig weighting='additive', metric='geodesic', lr=0.02, lr_decay=0.99, max_iter=300, balance_rel_tol=0.01; darp_refine alpha=0.25, tol=0.05, budget=600; kmeans max_iters=100, tol=1e-4; TMSTC* max_swaps=250) were set in code prior to establishing this formal tuning/reporting split, and their original selection history was not recorded. Only the MovingAI downsampling configuration (target_shape=48x48, obstacle_threshold=0.25) was newly selected on benchmarks/tuning/, while pre-existing algorithm defaults were post-hoc audited on benchmarks/tuning/ without altering algorithm behaviour.",
+  "chosen_downsampling": {
+    "target_shape": [
+      48,
+      48
+    ],
+    "obstacle_threshold": 0.25,
+    "seal_unreachable_pockets": true
+  },
+  "downsampling_threshold_sweep": [
+    {
+      "obstacle_threshold": 0.25,
+      "target_shape": [
+        48,
+        48
+      ],
+      "mean_raw_free_pct": 53.65,
+      "mean_sealed_free_pct": 32.2,
+      "mean_pocket_loss_pct": 28.52,
+      "darp_connected_rate": 1.0,
+      "kmeans_connected_rate": 1.0,
+      "chosen": true
+    },
+    {
+      "obstacle_threshold": 0.35,
+      "target_shape": [
+        48,
+        48
+      ],
+      "mean_raw_free_pct": 53.65,
+      "mean_sealed_free_pct": 34.79,
+      "mean_pocket_loss_pct": 26.54,
+      "darp_connected_rate": 1.0,
+      "kmeans_connected_rate": 1.0,
+      "chosen": false
+    },
+    {
+      "obstacle_threshold": 0.5,
+      "target_shape": [
+        48,
+        48
+      ],
+      "mean_raw_free_pct": 53.65,
+      "mean_sealed_free_pct": 36.49,
+      "mean_pocket_loss_pct": 25.02,
+      "darp_connected_rate": 1.0,
+      "kmeans_connected_rate": 1.0,
+      "chosen": false
+    }
+  ],
+  "posthoc_darp_audit": [
+    {
+      "algorithm": "darp",
+      "parameter": "weighting=additive, metric=geodesic",
+      "connected_rate": 1.0,
+      "median_makespan": 230.0,
+      "median_runtime_ms": 53.19,
+      "is_default": true
+    },
+    {
+      "algorithm": "darp",
+      "parameter": "weighting=additive, metric=euclidean",
+      "connected_rate": 1.0,
+      "median_makespan": 230.0,
+      "median_runtime_ms": 59.34,
+      "is_default": false
+    },
+    {
+      "algorithm": "darp",
+      "parameter": "weighting=multiplicative, metric=geodesic",
+      "connected_rate": 1.0,
+      "median_makespan": 232.0,
+      "median_runtime_ms": 110.34,
+      "is_default": false
+    },
+    {
+      "algorithm": "darp",
+      "parameter": "weighting=multiplicative, metric=euclidean",
+      "connected_rate": 1.0,
+      "median_makespan": 232.0,
+      "median_runtime_ms": 93.65,
+      "is_default": false
+    }
+  ],
+  "posthoc_kmeans_connected_audit": [
+    {
+      "algorithm": "kmeans_connected",
+      "parameter": "max_iters=50",
+      "connected_rate": 1.0,
+      "median_makespan": 346.0,
+      "median_runtime_ms": 6.34,
+      "is_default": false
+    },
+    {
+      "algorithm": "kmeans_connected",
+      "parameter": "max_iters=100",
+      "connected_rate": 1.0,
+      "median_makespan": 346.0,
+      "median_runtime_ms": 7.22,
+      "is_default": true
+    },
+    {
+      "algorithm": "kmeans_connected",
+      "parameter": "max_iters=200",
+      "connected_rate": 1.0,
+      "median_makespan": 346.0,
+      "median_runtime_ms": 5.84,
+      "is_default": false
+    }
+  ],
+  "posthoc_tmstc_audit": [
+    {
+      "algorithm": "tmstc_star",
+      "parameter": "max_swaps=50",
+      "connected_rate": 1.0,
+      "median_coarse_tree_turns": 120.0,
+      "median_runtime_ms": 4.82,
+      "is_default": false
+    },
+    {
+      "algorithm": "tmstc_star",
+      "parameter": "max_swaps=100",
+      "connected_rate": 1.0,
+      "median_coarse_tree_turns": 120.0,
+      "median_runtime_ms": 5.3,
+      "is_default": false
+    },
+    {
+      "algorithm": "tmstc_star",
+      "parameter": "max_swaps=250",
+      "connected_rate": 1.0,
+      "median_coarse_tree_turns": 120.0,
+      "median_runtime_ms": 4.51,
+      "is_default": true
+    }
+  ]
+}
