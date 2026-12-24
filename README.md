@@ -1,4 +1,4 @@
-# Multi-robot CCPP (Topic 11 — Group G_02)
+# Multi-robot CCPP: partitioning + STC and min-max tree cover (Group G_02)
 
 Multi-robot Complete Coverage Path Planning (mCCPP): `k` robots jointly cover a known 2D occupancy grid to minimize makespan. Two main paradigms are implemented and compared: (1) disjoint area partitioning + per-robot Spanning Tree Coverage (`DARP` + `STC` / `TMSTC*` and partitioning baselines), and (2) Min-Max Rooted Tree Cover (exact HiGHS MILP verifier + Even et al. 2004 `4`-approximation).
 

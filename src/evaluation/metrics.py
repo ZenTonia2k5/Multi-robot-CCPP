@@ -1,7 +1,7 @@
 """
 Standard Multi-Robot CCPP evaluation metrics, conflict checker, and valid lower bounds.
 
-Metrics implemented (per Project Topic 11 & Section 3.1):
+Metrics implemented (Multi-robot CCPP: partitioning + STC and min-max tree cover, Section 3.1):
 - Makespan (max path length across robots)
 - Total path length (sum of path lengths)
 - Workload balance (balance ratio, CV, Jain's fairness index, area balance)

@@ -1,7 +1,7 @@
 """
 Automated Multi-Robot CCPP benchmark runner.
 
-Runs Topic 11 experiments across >= 3 maps, k = 2..8 robots, and >= 30 paired
+Runs Multi-robot CCPP: partitioning + STC and min-max tree cover experiments across >= 3 maps, k = 2..8 robots, and >= 30 paired
 seeded runs per instance. Computes:
 - Standard metrics (makespan, total length, workload balance, coverage, turns, conflicts, runtime, memory)
 - Analytical and small-instance MILP lower bounds & optimality gaps
