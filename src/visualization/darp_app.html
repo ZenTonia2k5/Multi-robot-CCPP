@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DARP Studio</title>
+<style>
+:root{--bg:#f3f4f9;--panel:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#4f46e5;--soft:#eef2ff;--good:#059669;--bad:#dc2626}
+[data-theme=dark]{--bg:#0e1118;--panel:#171c27;--text:#e5e7eb;--muted:#9ca3af;--line:#283042;--accent:#818cf8;--soft:#222a44;--good:#34d399;--bad:#f87171}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:0 16px;height:52px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0}header .sub{color:var(--muted)}header .sp{flex:1}
+#status{color:var(--muted);font-size:12px}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+button.on{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+input[type=number]{width:72px}input[type=range]{padding:0;border:0;accent-color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 390px;height:calc(100% - 52px)}
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar.bottom{border-top:1px solid var(--line);border-bottom:0}
+.bar label{color:var(--muted);display:flex;align-items:center;gap:4px}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+#wrap{flex:1;min-height:0;overflow:auto;display:flex;padding:16px;position:relative}
+#cv{margin:auto;display:block;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.14);touch-action:none;cursor:crosshair;flex:none}
+#banner{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:#f59e0b;color:#111;border-radius:20px;padding:3px 14px;font-weight:600;display:none;white-space:nowrap}
+.mapbox{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+#hover{position:absolute;right:10px;bottom:6px;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px 9px;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
+#hover:empty{display:none}
+aside{overflow:auto;padding:12px;border-left:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.row label{color:var(--muted)}.grow{flex:1;min-width:0}
+textarea{width:100%;height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+details summary{cursor:pointer;color:var(--accent);margin:4px 0}
+#robots{max-height:210px;overflow:auto}
+.rob{display:grid;grid-template-columns:44px 1fr 64px 28px;gap:6px;align-items:center;padding:3px 0}
+.rob input{width:64px;padding:2px 6px}.rob button{padding:2px 0}
+.chip{border:0;border-radius:6px;color:#fff;font-weight:700;padding:2px 0;text-align:center}
+.chip.on,button.chip.on{color:#fff;outline:3px solid var(--text);outline-offset:-1px}
+.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.kpi small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase}
+.kpi b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.cnt{display:grid;grid-template-columns:28px 1fr 58px 48px;gap:6px;align-items:center;font-variant-numeric:tabular-nums;margin:3px 0}
+.track{height:12px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}
+.fill{height:100%;border-radius:6px}
+.tg{position:absolute;top:0;bottom:0;width:2px;background:var(--text)}
+.num{text-align:right}
+#chart{width:100%;height:150px;display:block}
+.legend{display:flex;gap:12px;color:var(--muted);font-size:11px}
+#tl{flex:1;min-width:120px}
+#phase{font-weight:700;color:var(--accent);min-width:250px}
+#toast{position:fixed;right:16px;bottom:16px;background:var(--bad);color:#fff;padding:10px 14px;border-radius:10px;max-width:420px;display:none;z-index:9}
+@media(max-width:860px){main{grid-template-columns:1fr;height:auto}.mapbox{height:62vh;flex:none}aside{border:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>DARP Studio</h1><span class="sub">multi-robot area partitioning</span><span class="sp"></span>
+  <span id="status">Initializing...</span>
+  <button id="themeBtn" title="Toggle light/dark theme">Theme</button>
+</header>
+<main>
+<section class="stage">
+  <div class="bar">
+    <button data-tool="move" class="on" title="Drag start positions (right-click to remove robot)">Move</button>
+    <button data-tool="add" title="Click a free cell to add a robot">Add robot</button>
+    <button data-tool="wall" title="Draw obstacles">Draw wall</button>
+    <button data-tool="erase" title="Erase obstacles">Erase wall</button>
+    <label>Brush <input id="brush" type="range" min="1" max="8" value="1" style="width:70px"></label>
+    <span class="sep"></span>
+    <label><input type="checkbox" id="chkBorder" checked> Borders</label>
+    <label><input type="checkbox" id="chkGrid"> Grid</label>
+    <span class="sep"></span>
+    <button id="pngBtn">Export PNG</button>
+    <button id="csvBtn" title="Final labels, -1 for obstacles">Export CSV</button>
+  </div>
+  <div class="mapbox"><span id="hover"></span>
+  <div id="wrap"><div id="banner">Modified - click "Run DARP" to update</div><canvas id="cv"></canvas></div></div>
+  <div class="bar bottom">
+    <button data-stage="0">1. Init</button><button data-stage="1">2. DARP</button>
+    <button data-stage="2">3. Repair</button><button data-stage="3">4. Final</button>
+    <span class="sep"></span>
+    <button id="prev" title="Previous (Left arrow)">Prev</button><button id="play" title="Play / Pause (Space)">Play</button><button id="next" title="Next (Right arrow)">Next</button>
+    <input id="tl" type="range" min="0" max="0" value="0">
+    <select id="speed"><option value="600">Slow</option><option value="250" selected>Medium</option><option value="80">Fast</option></select>
+    <span id="phase"></span>
+  </div>
+</section>
+<aside>
+  <div class="card"><h2>Map</h2>
+    <div class="row">
+      <select id="kind" class="grow">
+        <option value="warehouse">Warehouse</option><option value="random">Random</option>
+        <option value="rooms">Rooms</option><option value="maze">Maze</option>
+        <option value="cave">Cave</option><option value="open">Open</option>
+      </select>
+      <button id="genBtn" class="primary">Generate</button>
+    </div>
+    <div class="row">
+      <label>H</label><input id="mh" type="number" min="8" max="600" value="56">
+      <label>W</label><input id="mw" type="number" min="8" max="600" value="84">
+      <label>Seed</label><input id="seed" type="number" value="11">
+    </div>
+    <div class="row"><label>Obstacle density</label><input id="density" type="range" class="grow" min="0" max="0.45" step="0.01" value="0.12"><span id="densV">0.12</span></div>
+    <div class="row">
+      <button id="openBtn">Open .map / .txt</button><input id="file" type="file" accept=".map,.txt" hidden>
+      <button id="saveBtn">Save .map</button>
+    </div>
+    <div class="row" id="projRow" style="display:none"><select id="proj" class="grow"></select><button id="projBtn">Load</button></div>
+    <details><summary>Paste map text</summary>
+      <textarea id="mapText" placeholder="One row per line.&#10;Free cell: . or 0&#10;Obstacle: # @ T or 1&#10;&#10;..........&#10;...####...&#10;.........."></textarea>
+      <div class="row"><button id="useText">Use text</button><button id="curText">Copy current map</button></div>
+    </details>
+  </div>
+  <div class="card"><h2>Robots</h2>
+    <div class="row">
+      <button id="kMinus">-</button><input id="k" type="number" min="1" max="100" value="4"><button id="kPlus">+</button>
+      <button id="rndBtn" class="grow">Random starts</button>
+    </div>
+    <div class="row" style="color:var(--muted);font-size:11px">Click R# to highlight a region. The box on the right sets workload weight.</div>
+    <div id="robots"></div>
+  </div>
+  <div class="card"><h2>Algorithm</h2>
+    <div class="row">
+      <label>Metric</label><select id="metric"><option value="geodesic">geodesic</option><option value="euclidean">euclidean</option></select>
+      <label>Weighting</label><select id="weighting"><option value="additive">additive</option><option value="multiplicative">multiplicative</option></select>
+    </div>
+    <div class="row"><label>Max iterations</label><input id="maxIter" type="number" min="1" max="2000" value="300">
+      <label><input type="checkbox" id="auto" checked> Auto-run</label></div>
+    <button id="runBtn" class="primary" style="width:100%">Run DARP (R)</button>
+  </div>
+  <div class="card"><h2>Counters</h2>
+    <div class="kpis">
+      <div class="kpi"><small>Free cells</small><b id="kFree">-</b></div>
+      <div class="kpi"><small>Robots</small><b id="kRob">-</b></div>
+      <div class="kpi"><small>Iterations</small><b id="kIt">-</b></div>
+      <div class="kpi"><small>Max |diff|</small><b id="kMd">-</b></div>
+      <div class="kpi"><small>Connected</small><b id="kConn">-</b></div>
+      <div class="kpi"><small>Runtime</small><b id="kTime">-</b></div>
+      <div class="kpi"><small>Changed</small><b id="kChg">-</b></div>
+      <div class="kpi"><small>Dropped</small><b id="kDrop">-</b></div>
+      <div class="kpi"><small>Runs</small><b id="kRuns">0</b></div>
+    </div>
+    <div id="counts"></div>
+  </div>
+  <div class="card"><h2>Convergence</h2>
+    <canvas id="chart"></canvas>
+    <div class="legend"><span style="color:#e11d48">max |diff|</span><span style="color:#6366f1">disconnected</span><span style="color:#059669">final</span></div>
+  </div>
+</aside>
+</main>
+<div id="toast"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const MAXK = 100;
+const PALETTE = ["#3B82F6","#F59E0B","#10B981","#EF4444","#8B5CF6","#06B6D4","#EC4899","#84CC16","#F97316","#14B8A6","#6366F1","#A16207"];
+function hslHex(h,s,l){const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,"0")};return "#"+f(0)+f(8)+f(4)}
+const colorOf = i => i < PALETTE.length ? PALETTE[i] : hslHex((i*137.508)%360,.65,.5);
+const rgb = hex => [1,3,5].map(i => parseInt(hex.substr(i,2),16));
+
+const S = {h:0,w:0,grid:new Uint8Array(0),starts:[],weights:[],res:null,timeline:[],idx:0,view:null,
+  tool:"move",hl:-1,cs:8,dirty:false,timer:null,running:false,pending:false,runs:0,drag:null,paint:null,hover:null,debounce:null,seedCounter:100};
+const cv = $("cv"), off = document.createElement("canvas");
+
+function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",4500)}
+const status = s => $("status").textContent = s;
+async function api(path, body){
+  const r = await fetch(path, body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : undefined);
+  const j = await r.json(); if(!r.ok || j.error) throw new Error(j.error || r.statusText); return j;
+}
+const guard = fn => async (...a) => { try{ await fn(...a) }catch(e){ toast(e.message); status("Error: "+e.message) } };
+const rows = () => Array.from({length:S.h},(_,r)=>Array.from({length:S.w},(_,c)=>S.grid[r*S.w+c]?".":"#").join(""));
+const startAt = (r,c) => S.starts.findIndex(s=>s[0]===r&&s[1]===c);
+
+function dec(b64){const b=atob(b64),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+function analyze(lab,k,w,h){
+  const counts=new Array(k).fill(0), seen=new Uint8Array(lab.length), st=new Int32Array(lab.length); let comps=0;
+  for(let i=0;i<lab.length;i++){
+    const l=lab[i]; if(!l) continue; counts[l-1]++;
+    if(seen[i]) continue; comps++; seen[i]=1; let top=0; st[top++]=i;
+    while(top){const p=st[--top], r=(p/w)|0, c=p%w;
+      for(const q of [r>0?p-w:-1, r<h-1?p+w:-1, c>0?p-1:-1, c<w-1?p+1:-1]) if(q>=0&&!seen[q]&&lab[q]===l){seen[q]=1;st[top++]=q}}
+  }
+  return {counts, comps};
+}
+
+const markR = () => S.starts.length>24 ? Math.max(6,Math.min(10,S.cs*.9)) : Math.max(7,Math.min(14,S.cs*1.1));
+function fit(){
+  const wr=$("wrap"), aw=wr.clientWidth-32, ah=wr.clientHeight-32;
+  S.cs = Math.max(1, Math.min(28, Math.floor(Math.min(aw/S.w, ah/S.h)*2)/2)); draw();
+}
+function draw(){
+  if(!S.w) return;
+  const {w,h,cs}=S, dark=document.documentElement.dataset.theme==="dark", dpr=window.devicePixelRatio||1;
+  cv.style.width=w*cs+"px"; cv.style.height=h*cs+"px"; cv.width=Math.round(w*cs*dpr); cv.height=Math.round(h*cs*dpr);
+  const ctx=cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  const lab = S.view && S.view.labels.length===w*h ? S.view.labels : null;
+  off.width=w; off.height=h; const octx=off.getContext("2d"), img=octx.createImageData(w,h), d=img.data;
+  const wall=dark?[5,7,11]:[43,48,64], free=dark?[52,60,80]:[232,235,243], bg=dark?[23,28,39]:[255,255,255];
+  const cols=[]; for(let i=0;i<MAXK;i++) cols.push(rgb(colorOf(i)));
+  for(let i=0;i<w*h;i++){
+    let c=wall;
+    if(S.grid[i]){ const l=lab?lab[i]:0;
+      if(l){ c=cols[l-1]; if(S.hl>=0&&l-1!==S.hl) c=c.map((v,j)=>Math.round(v*.22+bg[j]*.78)) }
+      else c = (lab && !S.dirty) ? [156,163,175] : free; }
+    d[4*i]=c[0];d[4*i+1]=c[1];d[4*i+2]=c[2];d[4*i+3]=255;
+  }
+  octx.putImageData(img,0,0); ctx.imageSmoothingEnabled=false; ctx.drawImage(off,0,0,w*cs,h*cs);
+  if(lab && $("chkBorder").checked && cs>=2){
+    ctx.beginPath();
+    for(let r=0;r<h;r++) for(let c=0;c<w;c++){
+      const i=r*w+c, l=lab[i]; if(!l||!S.grid[i]) continue;
+      if(c<w-1&&lab[i+1]&&lab[i+1]!==l&&S.grid[i+1]){ctx.moveTo((c+1)*cs,r*cs);ctx.lineTo((c+1)*cs,(r+1)*cs)}
+      if(r<h-1&&lab[i+w]&&lab[i+w]!==l&&S.grid[i+w]){ctx.moveTo(c*cs,(r+1)*cs);ctx.lineTo((c+1)*cs,(r+1)*cs)}
+    }
+    ctx.strokeStyle=dark?"#0e1118":"#fff"; ctx.lineWidth=Math.max(1,cs*.16); ctx.lineCap="round"; ctx.stroke();
+  }
+  if($("chkGrid").checked && cs>=5){
+    ctx.beginPath(); for(let r=0;r<=h;r++){ctx.moveTo(0,r*cs);ctx.lineTo(w*cs,r*cs)} for(let c=0;c<=w;c++){ctx.moveTo(c*cs,0);ctx.lineTo(c*cs,h*cs)}
+    ctx.strokeStyle=dark?"rgba(255,255,255,.09)":"rgba(0,0,0,.10)"; ctx.lineWidth=1; ctx.stroke();
+  }
+  const R=markR();
+  ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font=`700 ${S.starts.length>24?Math.max(7,R-1):Math.max(9,R)}px system-ui`;
+  S.starts.forEach(([r,c],i)=>{
+    const x=(c+.5)*cs, y=(r+.5)*cs;
+    ctx.beginPath();ctx.arc(x,y,R+2,0,7);ctx.fillStyle=(S.hl===i||(S.drag&&S.drag.i===i))?"#facc15":"#111827";ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fillStyle="#fff";ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,R-2,0,7);ctx.fillStyle=colorOf(i);ctx.fill();
+    ctx.fillStyle="#fff";ctx.fillText(i,x,y+.5);
+  });
+  if(S.hover && (S.tool==="wall"||S.tool==="erase")){
+    const b=+$("brush").value, o=(b-1)>>1; ctx.strokeStyle="#facc15"; ctx.lineWidth=2;
+    ctx.strokeRect((S.hover[1]-o)*cs,(S.hover[0]-o)*cs,b*cs,b*cs);
+  }
+}
+
+function renderRobots(){
+  $("k").value=S.starts.length; const box=$("robots"); box.innerHTML="";
+  S.starts.forEach(([r,c],i)=>{
+    const d=document.createElement("div"); d.className="rob";
+    d.innerHTML=`<button class="chip ${S.hl===i?"on":""}" style="background:${colorOf(i)}">R${i}</button><span>row ${r}, col ${c}</span>
+      <input type="number" min="0.1" step="0.5" value="${S.weights[i]}" title="Weight"><button title="Remove robot">x</button>`;
+    const [chip,del]=d.querySelectorAll("button");
+    chip.onclick=()=>{S.hl=S.hl===i?-1:i;renderRobots();draw()};
+    del.onclick=()=>removeRobot(i);
+    d.querySelector("input").onchange=e=>{S.weights[i]=Math.max(.1,+e.target.value||1);markDirty()};
+    box.appendChild(d);
+  });
+}
+function removeRobot(i){
+  if(S.starts.length<=1) return toast("At least 1 robot is required.");
+  S.starts.splice(i,1); S.weights.splice(i,1); S.hl=-1; invalidate(); renderRobots(); draw(); markDirty();
+}
+function invalidate(){ stop(); S.res=null; S.view=null; S.timeline=[]; S.idx=0; $("tl").max=0; renderMetrics() }
+const setK = guard(async n=>{
+  n=Math.max(1,Math.min(MAXK,n|0));
+  if(n<S.starts.length){S.starts.length=n;S.weights.length=n}
+  else if(n>S.starts.length){
+    const j=await api("/api/starts",{rows:rows(),k:n,seed:++S.seedCounter,keep:S.starts});
+    S.starts=j.starts; while(S.weights.length<n) S.weights.push(1);
+  } else return renderRobots();
+  S.hl=-1; invalidate(); renderRobots(); draw(); markDirty();
+});
+const randomStarts = guard(async (k)=>{
+  const j=await api("/api/starts",{rows:rows(),k,seed:++S.seedCounter+Math.floor(Math.random()*1e6),keep:[]});
+  S.starts=j.starts; S.weights=j.starts.map((_,i)=>S.weights[i]||1); invalidate(); renderRobots(); draw(); markDirty();
+});
+
+async function setMap(rs){
+  stop(); S.h=rs.length; S.w=rs[0].length; S.grid=new Uint8Array(S.h*S.w);
+  rs.forEach((row,r)=>{for(let c=0;c<S.w;c++) S.grid[r*S.w+c]=row[c]==="."?1:0});
+  $("mh").value=S.h; $("mw").value=S.w;
+  const k=Math.max(1,Math.min(MAXK,+$("k").value||4));
+  S.starts=[]; S.res=null; S.view=null; invalidate(); fit();
+  const free=S.grid.reduce((a,b)=>a+b,0);
+  const j=await api("/api/starts",{rows:rs,k:Math.min(k,Math.max(1,free>>2)),seed:+$("seed").value||1,keep:[]});
+  S.starts=j.starts; S.weights=j.starts.map(()=>1); S.hl=-1; renderRobots(); fit(); await run();
+}
+const generate = guard(async()=>{
+  status("Generating map...");
+  const j=await api("/api/generate",{kind:$("kind").value,h:+$("mh").value,w:+$("mw").value,seed:+$("seed").value,density:+$("density").value});
+  await setMap(j.rows);
+});
+
+function markDirty(){
+  S.dirty=true; $("banner").style.display=$("auto").checked?"none":"block"; draw();
+  clearTimeout(S.debounce); if($("auto").checked) S.debounce=setTimeout(run,250);
+}
+
+async function run(){
+  if(!S.starts.length) return;
+  if(S.running){S.pending=true;return}
+  S.running=true; clearTimeout(S.debounce); $("runBtn").disabled=true; status("Running DARP..."); stop();
+  const snapshot=JSON.stringify([rows(),S.starts,S.weights,$("metric").value,$("weighting").value,$("maxIter").value]);
+  try{
+    const t0=performance.now();
+    const res=await api("/api/solve",{rows:rows(),starts:S.starts,weights:S.weights,
+      options:{metric:$("metric").value,weighting:$("weighting").value,max_iter:+$("maxIter").value}});
+    if(snapshot!==JSON.stringify([rows(),S.starts,S.weights,$("metric").value,$("weighting").value,$("maxIter").value])){S.pending=$("auto").checked}
+    else{ applyResult(res); status(`Done: ${(res.elapsed*1000).toFixed(0)} ms solve, ${(performance.now()-t0).toFixed(0)} ms total`);
+      if(res.warnings.length) toast(res.warnings.join(" ")) }
+  }catch(e){toast(e.message);status("Error: "+e.message)}
+  S.running=false; $("runBtn").disabled=false;
+  if(S.pending){S.pending=false; await run()}
+}
+function applyResult(res){
+  S.res=res; S.dirty=false; $("banner").style.display="none"; $("kRuns").textContent=++S.runs;
+  S.timeline=res.frames.map(f=>({labels:dec(f.labels),phase:f.phase,it:f.it}));
+  S.stageViews=res.stages.map((s,i)=>({labels:dec(s.labels),phase:s.title,it:i===0?0:res.info.iterations-1,stage:i}));
+  S.idx=S.timeline.length-1; $("tl").max=Math.max(0,S.idx); $("tl").value=S.idx;
+  buildCounts(); show(S.stageViews[3],null);
+}
+function show(v,prev){
+  const a=analyze(v.labels,S.res.k,S.w,S.h); v.counts=a.counts; v.comps=a.comps;
+  v.md=Math.max(...a.counts.map((c,i)=>Math.abs(c-S.res.info.targets[i])));
+  let chg=0; if(prev) for(let i=0;i<v.labels.length;i++) if(v.labels[i]!==prev.labels[i]) chg++;
+  v.changed=prev?chg:null; S.view=v; draw(); renderMetrics();
+}
+const PHASE={"DARP iterations":"2. DARP loop","Connectivity repair":"3. Repair","Load balancing":"4. Load balancing","Balanced (final)":"4. Final","Initial assignment":"1. Init"};
+function buildCounts(){
+  $("counts").innerHTML=S.res.info.targets.map((_,i)=>`<div class="cnt"><b style="color:${colorOf(i)}">R${i}</b><div class="track"><div class="fill" style="background:${colorOf(i)}"></div><div class="tg"></div></div><span class="num"></span><span class="num"></span></div>`).join("");
+}
+function renderMetrics(){
+  const v=S.view, res=S.res;
+  if(!v||!res){["kFree","kRob","kIt","kMd","kConn","kTime","kChg","kDrop"].forEach(i=>{$(i).textContent="-";$(i).className=""});$("counts").innerHTML="";$("phase").textContent="";chart();return}
+  const info=res.info, n=x=>x.toLocaleString("en-US");
+  $("kFree").textContent=n(info.n_free); $("kRob").textContent=res.k;
+  $("kIt").textContent=v.phase==="DARP iterations"||v.stage===0?`${v.it+1}/${info.iterations}`:info.iterations;
+  $("kMd").textContent=n(v.md); $("kMd").className=v.md<=info.tol_cells?"good":"";
+  const frag=v.comps-v.counts.filter(c=>c>0).length;
+  $("kConn").textContent=frag?`${frag} detached`:"yes"; $("kConn").className=frag?"bad":"good";
+  $("kTime").textContent=res.elapsed<10?`${(res.elapsed*1000).toFixed(0)} ms`:`${res.elapsed.toFixed(1)} s`;
+  $("kChg").textContent=v.changed===null?"-":n(v.changed); $("kDrop").textContent=n(info.dropped_cells);
+  const max=Math.max(...v.counts,...info.targets)*1.08;
+  [...$("counts").children].forEach((row,i)=>{
+    const c=v.counts[i], t=info.targets[i], d=c-t;
+    row.querySelector(".fill").style.width=100*c/max+"%"; row.querySelector(".tg").style.left=100*t/max+"%";
+    const [a,b]=row.querySelectorAll(".num"); a.textContent=n(c); b.textContent=(d>0?"+":"")+n(d); b.className="num "+(Math.abs(d)<=info.tol_cells?"good":"bad");
+  });
+  $("phase").textContent=(PHASE[v.phase]||(v.phase.startsWith("DARP loop")?"2. After DARP loop":v.phase))+(v.phase==="DARP iterations"?` (iter ${v.it+1})`:"")+(v.stage===undefined?` [${S.idx+1}/${S.timeline.length}]`:"");
+  document.querySelectorAll("[data-stage]").forEach(b=>b.classList.toggle("on",v.stage===+b.dataset.stage));
+  chart();
+}
+function chart(){
+  const c=$("chart"), dpr=window.devicePixelRatio||1, W=c.clientWidth, H=150; c.width=W*dpr; c.height=H*dpr;
+  const g=c.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); if(!S.res) return;
+  const md=S.res.history.max_diff, dc=S.res.history.disconnected, fin=S.res.info.max_diff_final, n=md.length;
+  const L=38,R=34,T=8,B=16, xmax=Math.max(1,n), x=i=>L+(W-L-R)*i/xmax, m1=Math.max(1,...md), m2=Math.max(1,...dc);
+  const y=(v,m)=>T+(H-T-B)*(1-v/m), muted=getComputedStyle(document.body).getPropertyValue("--muted");
+  g.font="10px system-ui"; g.strokeStyle="rgba(128,128,128,.22)"; g.lineWidth=1;
+  for(let j=0;j<=4;j++){const yy=y(j/4,1);g.beginPath();g.moveTo(L,yy);g.lineTo(W-R,yy);g.stroke();
+    g.fillStyle=muted;g.textAlign="right";g.fillText(Math.round(m1*j/4),L-5,yy+3);g.textAlign="left";g.fillStyle="#6366f1";g.fillText(Math.round(m2*j/4),W-R+5,yy+3)}
+  const line=(a,m,col)=>{g.beginPath();a.forEach((v,i)=>i?g.lineTo(x(i),y(v,m)):g.moveTo(x(i),y(v,m)));g.strokeStyle=col;g.lineWidth=2;g.stroke();
+    a.length<60&&a.forEach((v,i)=>{g.fillStyle=col;g.beginPath();g.arc(x(i),y(v,m),2.2,0,7);g.fill()})};
+  line(dc,m2,"#6366f1"); line(md,m1,"#e11d48");
+  g.setLineDash([4,3]);g.strokeStyle="#059669";g.beginPath();g.moveTo(x(n-1),y(md[n-1],m1));g.lineTo(x(n),y(fin,m1));g.stroke();g.setLineDash([]);
+  g.fillStyle="#059669";g.beginPath();g.arc(x(n),y(fin,m1),4,0,7);g.fill();
+  g.font="10px system-ui";g.fillStyle=muted;g.textAlign="center";g.fillText("iteration",(L+W-R)/2,H-3);
+  if(S.view){const v=S.view, px=(v.phase==="DARP iterations"||v.stage===0)?x(v.it):x(n);
+    g.strokeStyle=muted;g.beginPath();g.moveTo(px,T);g.lineTo(px,H-B);g.stroke()}
+}
+
+function go(i){ if(!S.timeline.length) return; S.idx=Math.max(0,Math.min(S.timeline.length-1,i)); $("tl").value=S.idx;
+  const v={...S.timeline[S.idx]}; show(v,S.timeline[S.idx-1]||null) }
+function stop(){ clearInterval(S.timer); S.timer=null; $("play").textContent="Play" }
+function togglePlay(){
+  if(S.timer) return stop(); if(!S.timeline.length) return;
+  if(S.idx>=S.timeline.length-1 || S.view.stage!==undefined) go(0);
+  $("play").textContent="Pause";
+  S.timer=setInterval(()=>{ if(S.idx>=S.timeline.length-1) return stop(); go(S.idx+1) },+$("speed").value);
+}
+
+function cellOf(e){const b=cv.getBoundingClientRect();return [Math.floor((e.clientY-b.top)/S.cs),Math.floor((e.clientX-b.left)/S.cs)]}
+const inside=(r,c)=>r>=0&&c>=0&&r<S.h&&c<S.w;
+function nearStart(e){
+  const b=cv.getBoundingClientRect(), px=e.clientX-b.left, py=e.clientY-b.top, R=markR()+3;
+  let best=-1,bd=R; S.starts.forEach(([r,c],i)=>{const d=Math.hypot((c+.5)*S.cs-px,(r+.5)*S.cs-py);if(d<=bd){bd=d;best=i}}); return best;
+}
+function stamp(r,c){
+  const b=+$("brush").value, o=(b-1)>>1, val=S.tool==="erase"?1:0;
+  for(let y=r-o;y<r-o+b;y++) for(let x=c-o;x<c-o+b;x++)
+    if(inside(y,x) && startAt(y,x)<0 && S.grid[y*S.w+x]!==val){S.grid[y*S.w+x]=val;S.paint.changed=true}
+}
+cv.addEventListener("contextmenu",e=>{e.preventDefault();const i=nearStart(e);if(i>=0)removeRobot(i)});
+cv.addEventListener("pointerdown",e=>{
+  if(e.button!==0) return; const [r,c]=cellOf(e); const i=nearStart(e); stop();
+  if(S.tool==="wall"||S.tool==="erase"){cv.setPointerCapture(e.pointerId);S.paint={last:[r,c],changed:false};S.dirty=true;stamp(r,c);draw();return}
+  if(i>=0){cv.setPointerCapture(e.pointerId);S.drag={i,moved:false};draw();return}
+  if(S.tool==="add" && inside(r,c)){
+    if(!S.grid[r*S.w+c]) return toast("Cannot place a robot on an obstacle.");
+    if(S.starts.length>=MAXK) return toast(`Maximum ${MAXK} robots.`);
+    S.starts.push([r,c]);S.weights.push(1);invalidate();renderRobots();markDirty();
+  }
+});
+cv.addEventListener("pointermove",e=>{
+  const [r,c]=cellOf(e); if(!inside(r,c)) return; S.hover=[r,c];
+  const l=S.view&&!S.dirty?S.view.labels[r*S.w+c]:0;
+  $("hover").textContent=`(${r}, ${c}) - ${S.grid[r*S.w+c]?(l?"R"+(l-1):"free"):"obstacle"}`;
+  if(S.paint){const [r0,c0]=S.paint.last, n=Math.max(Math.abs(r-r0),Math.abs(c-c0),1);
+    for(let t=1;t<=n;t++) stamp(Math.round(r0+(r-r0)*t/n),Math.round(c0+(c-c0)*t/n)); S.paint.last=[r,c]; draw()}
+  else if(S.drag){const s=S.starts[S.drag.i];
+    if(S.grid[r*S.w+c]&&startAt(r,c)<0&&(s[0]!==r||s[1]!==c)){S.starts[S.drag.i]=[r,c];S.drag.moved=true;S.dirty=true;renderRobots();draw()}}
+  else if(S.tool==="wall"||S.tool==="erase") draw();
+});
+function release(){
+  const changed=(S.paint&&S.paint.changed)||(S.drag&&S.drag.moved);
+  if(S.paint&&!S.paint.changed) S.dirty=false;
+  S.paint=null; S.drag=null; if(changed) markDirty(); else draw();
+}
+cv.addEventListener("pointerup",release); cv.addEventListener("pointercancel",release);
+cv.addEventListener("pointerleave",()=>{S.hover=null;$("hover").textContent="";draw()});
+
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;document.querySelectorAll("[data-tool]").forEach(x=>x.classList.toggle("on",x===b))});
+document.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>{if(!S.res)return;stop();const i=+b.dataset.stage;show({...S.stageViews[i]},i?S.stageViews[i-1]:null)});
+$("tl").oninput=e=>{stop();go(+e.target.value)}; $("prev").onclick=()=>{stop();go(S.idx-1)}; $("next").onclick=()=>{stop();go(S.idx+1)};
+$("play").onclick=togglePlay; $("speed").onchange=()=>{if(S.timer){stop();togglePlay()}};
+$("runBtn").onclick=run; $("genBtn").onclick=generate;
+$("density").oninput=e=>$("densV").textContent=(+e.target.value).toFixed(2);
+$("kind").onchange=e=>{const d={warehouse:.12,random:.2,rooms:0,maze:.05,cave:.43,open:0}[e.target.value];$("density").value=d;$("densV").textContent=d.toFixed(2)};
+$("kPlus").onclick=()=>setK(S.starts.length+1); $("kMinus").onclick=()=>setK(S.starts.length-1); $("k").onchange=e=>setK(+e.target.value);
+$("rndBtn").onclick=()=>randomStarts(S.starts.length);
+["metric","weighting","maxIter"].forEach(i=>$(i).onchange=markDirty);
+["chkBorder","chkGrid"].forEach(i=>$(i).onchange=draw);
+const useText=guard(async text=>{const j=await api("/api/parse",{text});await setMap(j.rows)});
+$("useText").onclick=()=>useText($("mapText").value);
+$("curText").onclick=()=>$("mapText").value=rows().join("\n");
+$("openBtn").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];if(f)await useText(await f.text());e.target.value=""};
+$("wrap").addEventListener("dragover",e=>e.preventDefault());
+$("wrap").addEventListener("drop",async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)await useText(await f.text())});
+$("projBtn").onclick=guard(async()=>{const j=await api("/api/map?name="+encodeURIComponent($("proj").value));await setMap(j.rows)});
+function download(name,url){const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+const blobUrl=text=>URL.createObjectURL(new Blob([text],{type:"text/plain"}));
+$("saveBtn").onclick=()=>download("custom.map",blobUrl(`type octile\nheight ${S.h}\nwidth ${S.w}\nmap\n`+rows().map(r=>r.replace(/#/g,"@")).join("\n")+"\n"));
+$("pngBtn").onclick=()=>download("darp_partition.png",cv.toDataURL("image/png"));
+$("csvBtn").onclick=()=>{ if(!S.res||S.dirty) return toast("Run DARP first.");
+  const l=S.stageViews[3].labels; download("darp_labels.csv",blobUrl(Array.from({length:S.h},(_,r)=>Array.from(l.subarray(r*S.w,(r+1)*S.w),v=>v-1).join(",")).join("\n")+"\n")) };
+$("themeBtn").onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"":"dark";draw();chart()};
+document.addEventListener("keydown",e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&e.target.type!=="range"&&e.target.type!=="checkbox") return;
+  if(e.code==="Space"){e.preventDefault();togglePlay()} else if(e.key==="ArrowLeft"){e.preventDefault();stop();go(S.idx-1)}
+  else if(e.key==="ArrowRight"){e.preventDefault();stop();go(S.idx+1)} else if(e.key.toLowerCase()==="r"&&!e.ctrlKey&&!e.metaKey) run();
+});
+new ResizeObserver(()=>{if(S.w){fit();chart()}}).observe($("wrap"));
+
+(async()=>{
+  try{const j=await api("/api/maps"); if(j.maps.length){$("projRow").style.display="flex";
+    j.maps.forEach(m=>$("proj").add(new Option(m.name,m.name)))}}catch(e){}
+  await generate();
+})();
+</script>
+</body>
+</html>

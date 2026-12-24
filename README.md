@@ -16,3 +16,30 @@ python -m pytest -v
 python experiments/run_coverage_analysis.py
 python experiments/run_coverage_analysis.py --quick
 ```
+
+## DARP Partitioning Module (Member 1)
+
+- `src/partitioning/darp.py`: DARP core partitioning (`darp_partition`, `DARP`, `DARPConfig`) with geodesic/euclidean distance, additive & multiplicative weighting, connectivity repair, and exact load balancing. Auto-detects `0/1` and `0/-1` input grids and always outputs `-1` for obstacles.
+- `src/partitioning/darp_refine.py`: Partition refinement extensions (`ls`, `alns`, `ga`) and heterogeneous robot speeds (`Robot`).
+- `src/visualization/darp_visualizer.py`: Exports static dashboard (`darp_dashboard.png`), pipeline stages (`darp_stages.png`), and evolution GIF (`darp_evolution.gif`).
+- `src/visualization/darp_app.py`: Local interactive browser UI (**DARP Studio**) to edit maps, drag robot starts, switch metrics/weighting, and step through DARP phases.
+- `experiments/run_extensions.py`: Extension benchmark across `warehouse`, `rooms`, and `maze` maps (`k = 2..8`, paired Wilcoxon test).
+
+### Testing DARP Individually
+
+```bash
+# 1. Unit test for DARP (balance, connectivity, start ownership)
+python3 -m pytest tests/test_darp.py -v
+
+# 2. Visualizer CLI (demo map or MovingAI .map)
+python3 src/visualization/darp_visualizer.py --demo --k 4 --out results/darp_demo
+python3 src/visualization/darp_visualizer.py --map benchmarks/room_24x24.map --k 4 --out results/darp_room
+
+# 3. Interactive browser UI (DARP Studio)
+python3 src/visualization/darp_app.py --maps-dir benchmarks
+
+# 4. Extension experiments (LS / ALNS / GA vs DARP)
+python3 experiments/run_extensions.py --quick
+python3 experiments/run_extensions.py --seeds 30 --jobs 4 --out results_ext
+python3 experiments/run_extensions.py --hetero --out results_het
+```
