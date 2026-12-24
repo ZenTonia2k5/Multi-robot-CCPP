@@ -57,6 +57,23 @@ def test_kmeans_partition_covers_all_reachable_cells_and_owns_starts() -> None:
     assert np.all(res.assignment[grid != 0] == -1)
 
 
+def test_kmeans_connected_guarantees_4_connectivity_on_maze() -> None:
+    grid = np.zeros((12, 12), dtype=np.uint8)
+    grid[1:10, 4] = 1
+    grid[2:11, 8] = 1
+    starts = [(5, 3), (1, 5), (9, 7), (5, 10)]
+    res = kmeans_partition(grid, starts, repair_connectivity=True)
+
+    assert res.method == "kmeans_connected"
+    assert res.is_connected is True
+    assert res.all_starts_owned is True
+    assert res.disconnected_robots == []
+    assert sum(res.cell_counts) == int(np.count_nonzero(grid == 0))
+    stats = verify_partition(grid, res.assignment, starts)
+    assert stats["is_connected"] is True
+    assert stats["coverage_fraction"] == pytest.approx(1.0)
+
+
 def test_voronoi_rejects_invalid_starts() -> None:
     grid = np.zeros((5, 5), dtype=np.uint8)
     grid[2, 2] = 1

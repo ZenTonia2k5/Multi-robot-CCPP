@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+import heapq
 import time
 from typing import Any, Literal
 
@@ -224,19 +225,92 @@ def voronoi_partition(
     )
 
 
+def repair_partition_connectivity(
+    grid: np.ndarray,
+    assignment: np.ndarray,
+    robot_starts: list[tuple[int, int]],
+) -> np.ndarray:
+    """
+    Repair a potentially disconnected partition so every robot owns a single
+    4-connected region containing its start cell and covering all reachable free cells.
+
+    Step 1 keeps only each robot's 4-connected component containing `robot_starts[i]`.
+    Step 2 absorbs remaining unassigned reachable free cells via multi-source geodesic
+    expansion (tie-broken by smaller current region size), which preserves 4-connectivity
+    because every newly assigned cell is 4-adjacent to an existing cell of that robot.
+    """
+    arr = np.asarray(grid)
+    h, w = arr.shape
+    k = len(robot_starts)
+    repaired = np.full((h, w), -1, dtype=np.int32)
+    counts = [0] * k
+
+    # Step 1: retain start-connected components (starts always belong to their own robot)
+    start_owner_at = {start: i for i, start in enumerate(robot_starts)}
+    for i, start in enumerate(robot_starts):
+        sr, sc = start
+        if arr[sr, sc] != 0:
+            continue
+        repaired[sr, sc] = i
+        counts[i] += 1
+        queue: deque[tuple[int, int]] = deque([start])
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in NEIGHBORS_4:
+                nr, nc = r + dr, c + dc
+                if (
+                    0 <= nr < h
+                    and 0 <= nc < w
+                    and arr[nr, nc] == 0
+                    and repaired[nr, nc] == -1
+                    and assignment[nr, nc] == i
+                    and start_owner_at.get((nr, nc), i) == i
+                ):
+                    repaired[nr, nc] = i
+                    counts[i] += 1
+                    queue.append((nr, nc))
+
+    # Step 2: multi-source geodesic expansion from kept components
+    # Priority key: (geodesic_dist_from_kept_component, current_region_size, robot_id)
+    pq: list[tuple[int, int, int, int, int]] = []
+    for r in range(h):
+        for c in range(w):
+            owner = int(repaired[r, c])
+            if owner >= 0:
+                for dr, dc in NEIGHBORS_4:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < h and 0 <= nc < w and arr[nr, nc] == 0 and repaired[nr, nc] == -1:
+                        heapq.heappush(pq, (1, counts[owner], owner, nr, nc))
+
+    while pq:
+        dist, _, owner, r, c = heapq.heappop(pq)
+        if repaired[r, c] != -1:
+            continue
+        repaired[r, c] = owner
+        counts[owner] += 1
+        for dr, dc in NEIGHBORS_4:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < h and 0 <= nc < w and arr[nr, nc] == 0 and repaired[nr, nc] == -1:
+                heapq.heappush(pq, (dist + 1, counts[owner], owner, nr, nc))
+
+    return repaired
+
+
 def kmeans_partition(
     grid: np.ndarray,
     robot_starts: list[tuple[int, int]],
     max_iters: int = 100,
     tol: float = 1e-4,
     ensure_start_ownership: bool = True,
+    repair_connectivity: bool = False,
 ) -> PartitionResult:
     """
     Partition free cells using Lloyd k-means initialized at `robot_starts`,
     followed by minimum-cost Hungarian matching from clusters to robot starts.
 
-    Note: Like Euclidean Voronoi, unconstrained coordinate k-means on maps with
-    obstacles can produce disconnected regions; this is tracked via `is_connected`.
+    When `repair_connectivity=False` (default), unconstrained coordinate k-means may
+    produce disconnected islands around obstacles. When `repair_connectivity=True`,
+    `repair_partition_connectivity` guarantees 100% 4-connectivity and full coverage.
     """
     arr, k = _validate_inputs(grid, robot_starts)
     t0 = time.perf_counter()
@@ -309,17 +383,25 @@ def kmeans_partition(
         for i, (sr, sc) in enumerate(robot_starts):
             assignment[sr, sc] = i
 
+    if repair_connectivity:
+        assignment = repair_partition_connectivity(arr, assignment, robot_starts)
+
     runtime_sec = time.perf_counter() - t0
     stats = verify_partition(arr, assignment, robot_starts)
 
     return PartitionResult(
         assignment=assignment,
         robot_starts=list(robot_starts),
-        method="kmeans",
+        method="kmeans_connected" if repair_connectivity else "kmeans",
         runtime_sec=runtime_sec,
         is_connected=stats["is_connected"],
         all_starts_owned=stats["all_starts_owned"],
         cell_counts=stats["cell_counts"],
         disconnected_robots=stats["disconnected_robots"],
-        metadata={"iterations": iterations, "inertia": inertia, **stats},
+        metadata={
+            "iterations": iterations,
+            "inertia": inertia,
+            "repair_connectivity": repair_connectivity,
+            **stats,
+        },
     )
