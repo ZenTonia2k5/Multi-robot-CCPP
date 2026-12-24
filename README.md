@@ -66,3 +66,73 @@ python experiments/run_coverage_analysis.py
 python experiments/run_coverage_analysis.py --quick
 ```
 
+## Baseline Partitioning, Evaluation, Benchmarks & Unit Tests (Member 3)
+
+- `src/partitioning/baseline_voronoi.py`: Partitioning baselines — Geodesic (level-ordered multi-source BFS) Voronoi (`O(H * W)`, provably 4-connected with deterministic tie-breaking), Euclidean & Manhattan Voronoi, Lloyd k-means with Hungarian 1-to-1 cluster-to-robot matching (`linear_sum_assignment`), `kmeans_connected` (k-means followed by `repair_partition_connectivity`, which keeps each robot's start-connected component and re-absorbs orphan cells by geodesic expansion, guaranteeing 4-connected regions and 100% coverage), and `verify_partition` connectivity/ownership checks.
+- `src/utils/map_loader.py` & `benchmarks/*.map`: MovingAI `.map` parser/writer, block-occupancy grid downsampler (`downsample_grid`), largest 4-connected component pocket sealer (`seal_unreachable_pockets`), deterministic seeded start sampler (`sample_robot_starts`), and 4 connected 24×24 benchmark maps (`room_24x24`, `warehouse_24x24`, `maze_24x24`, `open_obstacles_24x24`). These maps are hand-designed synthetic layouts stored in the MovingAI `.map` format; they are **not** downsampled maps from the MovingAI repository (`downsample_grid` supports converting real MovingAI maps).
+- `src/evaluation/metrics.py`: Standard multi-robot CCPP metrics (makespan, total path length, coverage %, overlap %, 90°/180° turns, workload balance ratio, CV, Jain's fairness index, vertex & edge-swap conflict checker, runtime, peak memory), valid analytical lower bounds (open-walk & closed-tour), exact small-instance MILP lower bounds (`compute_mip_lower_bound` via `scipy.optimize.milp`), and optimality gaps.
+- `src/evaluation/statistical_tests.py`: Descriptive summaries (median + IQR, mean ± 95% CI), paired Wilcoxon signed-rank test, Mann–Whitney U test, rank-biserial & Vargha–Delaney $\hat{A}_{12}$ effect sizes, Holm–Bonferroni correction, and Markdown/LaTeX table generators.
+- `src/evaluation/pipeline.py`: End-to-end evaluation pipeline integrating Member 1 (`darp_partition`), Member 3 (`voronoi_*`, `kmeans`, `kmeans_connected`), and Member 2 (`stc_cover`, with a turn-aware DFS spanning-tree fallback when STC is absent).
+- `src/visualization/visualizer.py`: Partition heatmaps, trajectory overlays (`plot_partition`, `plot_coverage_paths`), and step-by-step GIF coverage animation (`animate_coverage`).
+- `experiments/run_benchmarks.py` & `experiments/plot_results.py`: Full benchmark runner (`4 maps × k=2..8 × 30 paired runs` + small-instance MILP gap suite) and automated generator for Markdown/LaTeX tables (`results/tables/`) and figures (`results/figures/`).
+- `tests/`: Full unit and integration test suite (`test_voronoi.py`, `test_map_loader.py`, `test_metrics.py`, `test_statistical_tests.py`, `test_visualizer.py`, `test_pipeline.py`, plus contract tests in `test_darp.py` and `test_stc.py`).
+
+### Theoretical Guarantees (Member 3)
+
+- **Geodesic Voronoi Correctness & $O(HW)$ Complexity:** Because shortest paths in an unweighted 4-connected grid graph $G = (V_{\text{free}}, E)$ obey optimal substructure and deterministic lexicographic tie-breaking $(\text{dist}_G(s_i, v), i)$, every prefix of a shortest path from $s_i$ to $v \in V_i$ remains in $V_i$, proving $G[V_i]$ is 4-connected. In contrast, Euclidean Voronoi and unconstrained k-means can cut across walls and create disconnected islands.
+- **Lower Bound Validity & Optimality Gap:** Every valid coverage schedule with $k$ robots over $N$ reachable free cells satisfies:
+  - *Area / Pigeonhole bound:* $M^* \ge \lceil N / k \rceil - 1$ (open walk) and $M^* \ge \text{even\_ceil}(\lceil N / k \rceil)$ when $N > k$ (closed tour on bipartite grids).
+  - *Eccentricity bound:* $M^* \ge \max_{v \in V_{\text{free}}} \min_j \text{dist}_G(s_j, v)$ (open) and $2 \cdot \max_v \min_j \text{dist}_G(s_j, v)$ (closed).
+  - *Small-instance MILP bound ($N \le 80$):* Assignment MILP enforcing both area and per-cell geodesic distance constraints simultaneously yields $LB_{\text{analytical}} \le LB_{\text{MIP}} \le M^*$.
+
+### Running Member 3 Benchmarks, Plots & Tests
+
+```bash
+# Run all unit, contract, and integration tests (all 3 members)
+python -m pytest -v
+
+# Run full 30-seed integrated benchmark (DARP + Voronoi + k-means + connected k-means + STC)
+python experiments/run_benchmarks.py
+
+# Fast smoke benchmark (k=2,4,6, runs=5)
+python experiments/run_benchmarks.py --quick
+
+# Regenerate Markdown/LaTeX tables and figures in results/tables/ and results/figures/
+python experiments/plot_results.py
+```
+
+### Integrated Benchmark Summary (`results/tables/summary_table.md`)
+
+Evaluated over 4 maps × $k \in \{2,\dots,8\}$ × 30 paired seeds (840 runs per method) using Member 2's closed-tour STC (`stc_cover`). A run is **valid** only if coverage is 100%; makespan, total length, turns, balance and gap are reported only for methods whose runs are all valid, because a partition that skips cells trivially has a shorter makespan.
+
+| Method | Valid 100% Cov | Conn. (%) | Cov. (%) | Makespan (Med [IQR]) | Total Len (Med) | Turns (Med) | Balance Ratio | Opt. Gap (%) | Runtime (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `darp` | 840/840 (100.0%) | 100.0 | 100.00 | 96.0 [54.0] | 428.0 | 179.0 | 1.085 | 17.07 | 76.16 |
+| `voronoi_geodesic` | 840/840 (100.0%) | 100.0 | 100.00 | 132.0 [80.0] | 400.0 | 164.5 | 1.548 | 39.02 | 26.89 |
+| `kmeans_connected` | 840/840 (100.0%) | 100.0 | 100.00 | 136.0 [72.0] | 400.0 | 160.0 | 1.589 | 39.66 | 48.57 |
+| `voronoi_euclidean` | 356/840 (42.4%) | 42.4 | 96.55 | Invalid (<100% cov) | -- | -- | -- | -- | 17.57 |
+| `kmeans` | 172/840 (20.5%) | 20.5 | 74.91 | Invalid (<100% cov) | -- | -- | -- | -- | 29.33 |
+
+Paired Wilcoxon signed-rank tests (Holm–Bonferroni adjusted, full table in `results/tables/wilcoxon_table.md`) show that `darp + stc` significantly outperforms `voronoi_geodesic + stc` on makespan (`96.0` vs `132.0`, adj. $p = 9.07 \times 10^{-136}$, $\hat{A}_{12} = 0.294$), workload balance (`1.09` vs `1.55`, adj. $p = 6.94 \times 10^{-138}$), and optimality gap (`17.07%` vs `39.02%`, adj. $p = 1.41 \times 10^{-135}$). The same holds against `kmeans_connected` (makespan `96.0` vs `136.0`, adj. $p = 3.25 \times 10^{-120}$). `voronoi_geodesic` and `kmeans_connected` are statistically indistinguishable on makespan (adj. $p = 0.81$). DARP's trade-off is a slightly longer total path (`428` vs `400`, about 7%). Unrepaired `voronoi_euclidean` (42.4% connected) and `kmeans` (20.5% connected, 74.91% coverage) fragment behind obstacles, so their makespans are not comparable.
+
+<p align="center">
+  <img src="results/figures/partition_comparison_demo.png" alt="Partition & Coverage Demo" />
+  <br />
+  <em><sub>4-robot partition & STC coverage comparison on maze_24x24</sub></em>
+</p>
+<p align="center">
+  <img src="results/figures/makespan_vs_k.png" alt="Makespan vs Lower Bound" />
+  <br />
+  <em><sub>Makespan (median + IQR) vs. analytical lower bound across k = 2..8</sub></em>
+</p>
+<p align="center">
+  <img src="results/figures/optimality_gap_vs_k.png" alt="Optimality Gap vs k" />
+  <br />
+  <em><sub>Optimality gap (%) vs. number of robots k = 2..8</sub></em>
+</p>
+<p align="center">
+  <img src="results/figures/runtime_scaling_loglog.png" alt="Log-log Scaling" width="520" />
+  <br />
+  <em><sub>Log-log runtime scaling confirming O(N) complexity (slopes: Geodesic Voronoi = 1.01, Connected k-means = 0.95)</sub></em>
+</p>
+
