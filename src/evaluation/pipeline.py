@@ -77,6 +77,8 @@ def run_partitioner(
         return voronoi_partition(grid, robot_starts, metric="manhattan")
     if method == "kmeans":
         return kmeans_partition(grid, robot_starts, **kwargs)
+    if method == "kmeans_connected":
+        return kmeans_partition(grid, robot_starts, repair_connectivity=True, **kwargs)
     if method == "darp":
         mod = importlib.import_module("src.partitioning.darp")
         for fn_name in ("darp_partition", "solve_darp", "run_darp"):
@@ -177,14 +179,20 @@ def _try_member2_stc(
     grid: np.ndarray,
     assignment: np.ndarray,
     robot_starts: list[Cell],
+    closed_tour: bool = True,
 ) -> list[list[Cell]] | None:
     """Invoke Member 2's STC planner if implemented in `src/coverage/stc.py`."""
     if not is_stc_available():
         return None
+    import inspect
+
     mod = importlib.import_module("src.coverage.stc")
     for fn_name in ("stc_cover", "plan_stc", "plan_coverage", "generate_stc_paths"):
         fn = getattr(mod, fn_name, None)
         if callable(fn):
+            sig = inspect.signature(fn)
+            if "closed_tour" in sig.parameters:
+                return [list(p) for p in fn(grid, assignment, robot_starts, closed_tour=closed_tour)]
             return [list(p) for p in fn(grid, assignment, robot_starts)]
     return None
 
@@ -194,29 +202,33 @@ def plan_coverage_paths(
     assignment: np.ndarray,
     robot_starts: list[Cell],
     planner: str = "auto",
-    closed_tour: bool = False,
+    closed_tour: bool | None = None,
 ) -> tuple[list[list[Cell]], str, bool]:
     """
     Plan coverage paths for all robots given a grid partition.
 
+    When `closed_tour is None`, defaults to `True` for STC (closed tour) and `False`
+    for the DFS spanning-tree fallback.
     Returns `(paths, planner_used, used_closed_tour)`.
     """
     if planner in ("auto", "stc"):
-        stc_paths = _try_member2_stc(grid, assignment, robot_starts)
+        stc_closed = True if closed_tour is None else closed_tour
+        stc_paths = _try_member2_stc(grid, assignment, robot_starts, closed_tour=stc_closed)
         if stc_paths is not None:
-            return stc_paths, "stc", True
+            return stc_paths, "stc", stc_closed
         if planner == "stc":
             raise NotImplementedError(
                 "Member 2's STC is not implemented yet in src/coverage/stc.py"
             )
 
+    dfs_closed = False if closed_tour is None else closed_tour
     paths: list[list[Cell]] = []
     for i, start in enumerate(robot_starts):
         mask = assignment == i
         paths.append(
-            _turn_aware_dfs_coverage(grid, mask, start, closed_tour=closed_tour)
+            _turn_aware_dfs_coverage(grid, mask, start, closed_tour=dfs_closed)
         )
-    return paths, "dfs_spanning_tree", closed_tour
+    return paths, "dfs_spanning_tree", dfs_closed
 
 
 def run_ccpp_pipeline(
@@ -224,7 +236,7 @@ def run_ccpp_pipeline(
     robot_starts: list[Cell],
     partitioner: str = "voronoi_geodesic",
     planner: str = "auto",
-    closed_tour: bool = False,
+    closed_tour: bool | None = None,
     include_mip_lb: bool = True,
 ) -> PipelineRunResult:
     """
