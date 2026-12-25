@@ -77,7 +77,6 @@ To avoid tuning on reporting maps, three separate MovingAI maps are reserved str
 - `src/coverage/turn_reduction.py`: Turn-Minimizing Spanning Tree Coverage (`TMSTC*`) via exact 4-bit local XOR turn cost, greedy Kruskal, 1-edge-swap local search, and path smoothing.
 - `src/theory/tree_cover_bounds.py`: Polynomial-time `PARTITION` to Min-Max Tree Cover NP-hardness reduction, `<= 2 * W(T)` double-tree walk bound, Even et al. (2004) `4`-approximation, and exact HiGHS MILP verifier.
 - `experiments/run_coverage_analysis.py`: Automated evaluation for STC, TMSTC*, and Min-Max Tree Cover (outputs to `results/coverage_analysis/`), marking any method with `<100%` coverage as `Invalid (<100% cov)` and excluding it from makespan/length/turns/balance comparisons and Wilcoxon tests on those metrics.
-- `docs/stc_and_tree_cover_report.md`: Technical report covering STC, TMSTC*, metrics, and algorithm analysis.
 
 ### Baseline Partitioning, Evaluation, Benchmarks & Tests (Member 3)
 - `src/partitioning/baseline_voronoi.py`: Geodesic Voronoi (`O(H*W)`, provably 4-connected), Euclidean & Manhattan Voronoi, Lloyd k-means with Hungarian 1-to-1 matching (`kmeans`), and connectivity-repaired `kmeans_connected`.
